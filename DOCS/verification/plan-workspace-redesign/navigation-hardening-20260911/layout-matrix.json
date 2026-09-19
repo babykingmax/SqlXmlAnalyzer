@@ -1,0 +1,242 @@
+[
+  {
+    "name": "light-1280x720-100",
+    "WorkspaceWidth": 1212,
+    "WorkspaceHeight": 621.5966666666667,
+    "NetCanvasWidth": 878,
+    "NetCanvasHeight": 431,
+    "NetCanvasHeightRatio": 0.693375661602647,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1280x720-125",
+    "WorkspaceWidth": 956,
+    "WorkspaceHeight": 477.5966666666667,
+    "NetCanvasWidth": 950,
+    "NetCanvasHeight": 363,
+    "NetCanvasHeightRatio": 0.7600555559432994,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1280x720-150",
+    "WorkspaceWidth": 785,
+    "WorkspaceHeight": 381.5966666666667,
+    "NetCanvasWidth": 779,
+    "NetCanvasHeight": 267,
+    "NetCanvasHeightRatio": 0.699691646502852,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1280x720-200",
+    "WorkspaceWidth": 572,
+    "WorkspaceHeight": 261.5966666666667,
+    "NetCanvasWidth": 566,
+    "NetCanvasHeight": 171,
+    "NetCanvasHeightRatio": 0.6536780540017074,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1366x768-100",
+    "WorkspaceWidth": 1298,
+    "WorkspaceHeight": 669.5966666666667,
+    "NetCanvasWidth": 964,
+    "NetCanvasHeight": 479,
+    "NetCanvasHeightRatio": 0.7153560103345795,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1366x768-125",
+    "WorkspaceWidth": 1025,
+    "WorkspaceHeight": 515.5966666666667,
+    "NetCanvasWidth": 1019,
+    "NetCanvasHeight": 401,
+    "NetCanvasHeightRatio": 0.777739706101022,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1366x768-150",
+    "WorkspaceWidth": 843,
+    "WorkspaceHeight": 413.5966666666667,
+    "NetCanvasWidth": 837,
+    "NetCanvasHeight": 299,
+    "NetCanvasHeightRatio": 0.7229265226186542,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1366x768-200",
+    "WorkspaceWidth": 615,
+    "WorkspaceHeight": 285.5966666666667,
+    "NetCanvasWidth": 609,
+    "NetCanvasHeight": 195,
+    "NetCanvasHeightRatio": 0.6827810782105299,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1920x1080-100",
+    "WorkspaceWidth": 1852,
+    "WorkspaceHeight": 933.5966666666667,
+    "NetCanvasWidth": 1518,
+    "NetCanvasHeight": 743,
+    "NetCanvasHeightRatio": 0.7958468860571482,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1920x1080-125",
+    "WorkspaceWidth": 1468,
+    "WorkspaceHeight": 765.5966666666667,
+    "NetCanvasWidth": 1134,
+    "NetCanvasHeight": 575,
+    "NetCanvasHeightRatio": 0.7510482020559128,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1920x1080-150",
+    "WorkspaceWidth": 1212,
+    "WorkspaceHeight": 621.5966666666667,
+    "NetCanvasWidth": 878,
+    "NetCanvasHeight": 431,
+    "NetCanvasHeightRatio": 0.693375661602647,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "light-1920x1080-200",
+    "WorkspaceWidth": 892,
+    "WorkspaceHeight": 441.5966666666667,
+    "NetCanvasWidth": 886,
+    "NetCanvasHeight": 327,
+    "NetCanvasHeightRatio": 0.7404947199178737,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1280x720-100",
+    "WorkspaceWidth": 1212,
+    "WorkspaceHeight": 621.5966666666667,
+    "NetCanvasWidth": 878,
+    "NetCanvasHeight": 431,
+    "NetCanvasHeightRatio": 0.693375661602647,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1280x720-125",
+    "WorkspaceWidth": 956,
+    "WorkspaceHeight": 477.5966666666667,
+    "NetCanvasWidth": 950,
+    "NetCanvasHeight": 363,
+    "NetCanvasHeightRatio": 0.7600555559432994,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1280x720-150",
+    "WorkspaceWidth": 785,
+    "WorkspaceHeight": 381.5966666666667,
+    "NetCanvasWidth": 779,
+    "NetCanvasHeight": 267,
+    "NetCanvasHeightRatio": 0.699691646502852,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1280x720-200",
+    "WorkspaceWidth": 572,
+    "WorkspaceHeight": 261.5966666666667,
+    "NetCanvasWidth": 566,
+    "NetCanvasHeight": 171,
+    "NetCanvasHeightRatio": 0.6536780540017074,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1366x768-100",
+    "WorkspaceWidth": 1298,
+    "WorkspaceHeight": 669.5966666666667,
+    "NetCanvasWidth": 964,
+    "NetCanvasHeight": 479,
+    "NetCanvasHeightRatio": 0.7153560103345795,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1366x768-125",
+    "WorkspaceWidth": 1025,
+    "WorkspaceHeight": 515.5966666666667,
+    "NetCanvasWidth": 1019,
+    "NetCanvasHeight": 401,
+    "NetCanvasHeightRatio": 0.777739706101022,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1366x768-150",
+    "WorkspaceWidth": 843,
+    "WorkspaceHeight": 413.5966666666667,
+    "NetCanvasWidth": 837,
+    "NetCanvasHeight": 299,
+    "NetCanvasHeightRatio": 0.7229265226186542,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1366x768-200",
+    "WorkspaceWidth": 615,
+    "WorkspaceHeight": 285.5966666666667,
+    "NetCanvasWidth": 609,
+    "NetCanvasHeight": 195,
+    "NetCanvasHeightRatio": 0.6827810782105299,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1920x1080-100",
+    "WorkspaceWidth": 1852,
+    "WorkspaceHeight": 933.5966666666667,
+    "NetCanvasWidth": 1518,
+    "NetCanvasHeight": 743,
+    "NetCanvasHeightRatio": 0.7958468860571482,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1920x1080-125",
+    "WorkspaceWidth": 1468,
+    "WorkspaceHeight": 765.5966666666667,
+    "NetCanvasWidth": 1134,
+    "NetCanvasHeight": 575,
+    "NetCanvasHeightRatio": 0.7510482020559128,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1920x1080-150",
+    "WorkspaceWidth": 1212,
+    "WorkspaceHeight": 621.5966666666667,
+    "NetCanvasWidth": 878,
+    "NetCanvasHeight": 431,
+    "NetCanvasHeightRatio": 0.693375661602647,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  },
+  {
+    "name": "dark-1920x1080-200",
+    "WorkspaceWidth": 892,
+    "WorkspaceHeight": 441.5966666666667,
+    "NetCanvasWidth": 886,
+    "NetCanvasHeight": 327,
+    "NetCanvasHeightRatio": 0.7404947199178737,
+    "ReadingZoom": 1,
+    "ActualMonitorDpi": 1
+  }
+]

@@ -51,7 +51,9 @@ public sealed class PlanGraphAsyncInteractionTests
         var last = graph.NavigatePageAsync(128);
         await Task.WhenAll(initial, second, last);
         graph.AllNodes.Should().HaveCount(130);
-        graph.Nodes.Should().Equal(prepared.MasterNodes.Skip(128));
+        graph.Nodes.Should().Equal(prepared.MasterNodes[128]);
+        graph.CurrentSlice!.Root.Should().Be(prepared.MasterNodes[128].Identity);
+        graph.CurrentSlice.Boundaries.Should().ContainSingle().Which.DestinationKey.Should().Be(prepared.MasterNodes[0].Identity);
         graph.PendingPage.IsCompletedSuccessfully.Should().BeTrue();
     });
 
@@ -94,7 +96,8 @@ public sealed class PlanGraphAsyncInteractionTests
         await graph.ApplyPreparedAsync(input.Document!, InputRecognitionService.ShowPlanNamespace, prepared, cancellation.Token);
         cancellation.Cancel();
         await graph.NavigatePageAsync(64);
-        graph.Nodes.Should().Equal(prepared.MasterNodes.Skip(64).Take(64));
+        graph.Nodes.Should().Equal(prepared.MasterNodes[64]);
+        graph.CurrentSlice!.Root.Should().Be(prepared.MasterNodes[64].Identity);
         graph.AllNodes.Should().HaveCount(130);
         graph.PendingPage.IsCompletedSuccessfully.Should().BeTrue();
     });

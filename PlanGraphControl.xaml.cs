@@ -127,6 +127,7 @@ namespace SqlXmlAnalyzer
                 // 选中时可通知宿主 (MainWindow) 刷新右侧属性面板
                 NodeSelected?.Invoke(this, value);
                 UpdateConnectionHighlights();
+                OnGraphSelectionChanged(value);
             }
         }
 
@@ -142,7 +143,9 @@ namespace SqlXmlAnalyzer
         {
             try
             {
+                var previousPage = PendingPage;
                 SelectKeyboardNode(node);
+                if (ReferenceEquals(previousPage, PendingPage)) CenterNode(node);
                 long intentRevision = _viewportIntentRevision;
                 await PendingPage;
                 // Focus itself triggers AccessiblePlanNode's selection hook,
@@ -157,16 +160,27 @@ namespace SqlXmlAnalyzer
             catch (OperationCanceledException) { }
             catch (Exception exception) { WorkspaceAccessibility.Report(exception, "GraphFocus", this); }
         }
-        private void Graph_PreviewKeyDown(object sender, KeyEventArgs e)
+        private async void Graph_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.OriginalSource is not AccessiblePlanNode && !ReferenceEquals(e.OriginalSource, Editor)) return;
-            if (Keyboard.Modifiers != ModifierKeys.None || Nodes.Count == 0) return;
+            if (e.Key == Key.Escape)
+            {
+                if (BoundaryPopup.IsOpen) { BoundaryPopup.IsOpen = false; BoundaryMenuButton.Focus(); e.Handled = true; }
+                else if (DisplaySettingsPopup.IsOpen) { DisplaySettingsPopup.IsOpen = false; DisplaySettingsButton.Focus(); e.Handled = true; }
+                else if (_panState.IsPending || _panState.IsPanning) { EndCanvasPan(); e.Handled = true; }
+                return;
+            }
+            if (e.OriginalSource is not AccessiblePlanNode && !ReferenceEquals(e.OriginalSource, Editor) && !ReferenceEquals(e.OriginalSource, Overview)) return;
             try
             {
+                if (Keyboard.Modifiers == ModifierKeys.Alt && (e.Key == Key.Left || e.SystemKey == Key.Left))
+                {
+                    e.Handled = true; await GoBackAsync(); return;
+                }
+                if (Keyboard.Modifiers != ModifierKeys.None || Nodes.Count == 0) return;
                 if (e.Key == Key.Enter) OpenSelectedNode();
                 else if (e.Key is Key.Left or Key.Up or Key.Right or Key.Down or Key.Home or Key.End)
                 {
-                    var available = _masterNodes.Where(node => node.IsVisible).ToList();
+                    var available = Nodes.Where(node => node.IsVisible).ToList();
                     if (available.Count == 0) return;
                     int index = e.Key == Key.Home ? 0 : e.Key == Key.End ? available.Count - 1 :
                         Core.Services.WorkspaceInteractionService.MoveSelection(available.Count, SelectedNode == null ? -1 : available.IndexOf(SelectedNode), e.Key is Key.Left or Key.Up ? -1 : 1);
@@ -180,11 +194,43 @@ namespace SqlXmlAnalyzer
         public void SelectKeyboardNode(PlanNodeViewModel node)
         {
             if (!_masterNodes.Contains(node)) return;
-            if (node.Identity != null) SelectOperator(node.Identity);
+            if (Nodes.Contains(node)) SelectedNode = node;
+            else if (node.Identity != null) SelectOperator(node.Identity);
             else SelectedNode = node;
         }
 
         private Core.Services.PlanGraphPanState _panState = new(false, new Point());
+        private Window? _inputWindow;
+
+        private void InitializeGraphInput()
+        {
+            foreach (var popup in new[] { DisplaySettingsPopup, BoundaryPopup })
+                if (popup.Child is UIElement content) content.PreviewKeyDown += (_, e) =>
+                {
+                    if (e.Key == Key.Escape) { popup.IsOpen = false; popup.PlacementTarget?.Focus(); e.Handled = true; }
+                };
+            Editor.LostMouseCapture += (_, _) => EndCanvasPan();
+            Loaded += (_, _) =>
+            {
+                _inputWindow = Window.GetWindow(this);
+                if (_inputWindow != null) _inputWindow.Deactivated += InputWindow_Deactivated;
+            };
+            Unloaded += (_, _) =>
+            {
+                EndCanvasPan();
+                if (_inputWindow != null) _inputWindow.Deactivated -= InputWindow_Deactivated;
+                _inputWindow = null;
+            };
+        }
+
+        private void InputWindow_Deactivated(object? sender, EventArgs e) => EndCanvasPan();
+
+        private void EndCanvasPan()
+        {
+            var previous = _panState;
+            _panState = new(false, previous.LastPointerPosition);
+            PanUiActionService.EndPan(previous, () => { if (Editor.IsMouseCaptured) Editor.ReleaseMouseCapture(); });
+        }
 
         private void Editor_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
@@ -193,23 +239,27 @@ namespace SqlXmlAnalyzer
                 e.GetPosition(this),
                 () => Editor.CaptureMouse(),
                 _panState);
+            if (_panState.IsPending) e.Handled = true;
         }
 
         private void Editor_PreviewMouseMove(object sender, MouseEventArgs e)
         {
+            if (e.LeftButton != MouseButtonState.Pressed) { EndCanvasPan(); return; }
             _panState = PanUiActionService.Pan(
                 _panState,
                 e.GetPosition(this),
                 Editor.ViewportLocation,
                 Editor.ViewportZoom,
-                Editor.PanViewport);
+                Editor.PanViewport,
+                () => Editor.CaptureMouse());
+            if (_panState.IsPanning) e.Handled = true;
         }
 
         private void Editor_PreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
         {
-            _panState = PanUiActionService.EndPan(
-                _panState,
-                Editor.ReleaseMouseCapture);
+            bool hadGesture = _panState.IsPending || _panState.IsPanning;
+            EndCanvasPan();
+            if (hadGesture) e.Handled = true;
         }
 
         private void Node_MouseDoubleClick(object sender, MouseButtonEventArgs e)
@@ -225,11 +275,10 @@ namespace SqlXmlAnalyzer
             InitializeComponent();
             DataContext = this;
             InitializePresentation();
+            InitializeGraphInput();
 
             Editor.DisablePanning = false;
             Editor.DisableZooming = false;
-            // Node dragging is enabled by default via ItemContainer in v6; optimizations are static/class level
-            NodifyEditor.EnableDraggingContainersOptimizations = true;
 
             // 默认显示提示，加载真实数据后隐藏
             ShowEmptyHint(true);
@@ -264,8 +313,8 @@ namespace SqlXmlAnalyzer
                 LoadUiActionService.Load(
                     doc,
                     ns,
-                    Nodes,
-                    Connections,
+                    new ObservableCollection<PlanNodeViewModel>(),
+                    new ObservableCollection<ConnectionViewModel>(),
                     new PlanGraphLoadUiActionOptions
                     {
                         Operators = operators,
@@ -284,29 +333,17 @@ namespace SqlXmlAnalyzer
             _masterConnections = result.MasterConnections.ToList();
             ApplyAutomaticViewMode();
             OnPropertyChanged(nameof(AllNodes));
-            _pageStart = 0;
-            PageDescription = Core.Services.PlanGraphPageService.ForIndex(_masterNodes.Count, 0).Description;
-            OnPropertyChanged(nameof(PageDescription)); OnPropertyChanged(nameof(CanPreviousPage)); OnPropertyChanged(nameof(CanNextPage));
-            SelectedNode = result.SelectedNode;
-            RefreshPageContext(Nodes.ToArray());
-            if (_masterNodes.Count > Core.Services.PlanGraphPageService.MaximumVisibleNodes)
-                _ = NavigatePageAsync(0);
+            InitializeGraphNavigation();
             EmptyHint.Text = doc.Root == null
                 ? "尚未加载执行计划，请打开 .sqlplan 或 .xml 文件。"
                 : "当前选择未采集可显示的算子。\n请切换语句/计划并核对诊断运行状态。\n空图不构成健康结论。";
             ShowEmptyHint(!result.HasGraph);
-            if (_masterNodes.Count <= Core.Services.PlanGraphPageService.MaximumVisibleNodes)
-                ApplyPendingViewport();
+            ApplyPendingViewport();
         }
 
         public void SelectOperator(Core.Models.PlanOperatorKey key)
         {
-            var node = _masterNodes.SingleOrDefault(n => n.Identity == key);
-            if (node == null) throw new System.IO.InvalidDataException("证据节点不在当前图范围内。");
-            CollapseUiActionService.RevealNode(node, _masterNodes, ReapplyLayout, UpdateGraphVisibility);
-            RevealPage(node);
-            SelectedNode = node;
-            CenterNode(node);
+            NavigateToOperator(key);
         }
 
         public void ResetView() => ResetZoom();
@@ -364,21 +401,7 @@ namespace SqlXmlAnalyzer
 
         private void UpdateGraphVisibility()
         {
-            if (_masterNodes.Count > Core.Services.PlanGraphPageService.MaximumVisibleNodes)
-            {
-                CollapseUiActionService.UpdateVisibility(_currentDoc, _currentNs, _masterNodes, _masterConnections,
-                    new HashSet<PlanNodeViewModel>(), new HashSet<ConnectionViewModel>());
-                _ = NavigatePageAsync(_pageStart);
-                return;
-            }
-            CollapseUiActionService.UpdateVisibility(
-                _currentDoc,
-                _currentNs,
-                _masterNodes,
-                _masterConnections,
-                Nodes,
-                Connections);
-            RefreshPageContext(Nodes.ToArray());
+            RefreshGraphSlice();
         }
 
         private void CmbViewMode_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -419,18 +442,7 @@ namespace SqlXmlAnalyzer
 
         private void ReapplyLayout()
         {
-            if (_masterNodes.Count > Core.Services.PlanGraphPageService.MaximumVisibleNodes)
-            {
-                foreach (var connection in _masterConnections) connection.LayoutMode = LayoutMode;
-                _ = NavigatePageAsync(_pageStart);
-                return;
-            }
-            LayoutUiActionService.ReapplyLayout(
-                _currentDoc,
-                _currentNs,
-                _masterNodes,
-                _masterConnections,
-                LayoutMode);
+            RelayoutGraphSnapshot();
         }
 
         private void ReapplyColorMode()

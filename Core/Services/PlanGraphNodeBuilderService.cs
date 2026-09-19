@@ -62,6 +62,7 @@ namespace SqlXmlAnalyzer.Core.Services
         public required string PartitionRange { get; init; }
         public bool? IsParallel { get; init; }
         public required string Warnings { get; init; }
+        public string OperatorNotices { get; init; } = "";
         public string DiagnosticStatusText { get; init; } = string.Empty;
         public required string NodeSeverity { get; init; }
         public required string OperatorType { get; init; }
@@ -146,6 +147,10 @@ namespace SqlXmlAnalyzer.Core.Services
                 _ruleEngine.RegisterDefaultRules();
             }
             PlanDiagnosticReport diagnostics = report?.ForOperator(relOp) ?? _ruleEngine!.AnalyzeNodeDetailed(relOp, ns);
+            var warningContext = new PlanGraphWarningContext(nodeId, physical, residualPredicate, seekPredicate,
+                runtimeCounters.HasActual, runtimeCounters.HasActualRead, runtimeCounters.ActualRows,
+                runtimeCounters.ActualRowsRead, runtimeCounters.IsThreadDataSkewed,
+                warningSettings.ResidualIOThreshold, warningSettings.ResidualIOMinRowsRead);
             PlanGraphWarningResult warningResult =
                 _warningService.BuildWarnings(
                     relOp,
@@ -222,6 +227,7 @@ namespace SqlXmlAnalyzer.Core.Services
                 PartitionRange = relOpDetails.PartitionRange,
                 IsParallel = executionFacts.Parallel,
                 Warnings = warningResult.WarningsText,
+                OperatorNotices = _warningService.BuildOperatorNotices(relOp, ns, warningContext),
                 DiagnosticStatusText = warningResult.DiagnosticStatusText,
                 NodeSeverity = warningResult.HighestSeverity,
                 OperatorType = _operatorTypeService.DetectOperatorType(physical, logical)

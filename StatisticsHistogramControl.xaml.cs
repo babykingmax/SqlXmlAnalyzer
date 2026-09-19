@@ -11,6 +11,7 @@ using SqlXmlAnalyzer.Core.Services;
 
 namespace SqlXmlAnalyzer
 {
+    public enum StatisticsSourceKind { None, PlanMetadata, ManualHistogram, TeachingExample }
     public partial class StatisticsHistogramControl : UserControl
     {
         private string _paramName = "";
@@ -26,34 +27,45 @@ namespace SqlXmlAnalyzer
         private List<HistogramStep>? _steps = null;
         private HistogramKeyType _keyType = HistogramKeyType.Numeric;
         private string _dbccCommandsTemplate = "";
+        private bool _teachingMode;
+        private int _statisticsCount;
+        private string _selectionContext = "当前选择";
+        private DateTimeOffset? _manualImportedAt;
+        public StatisticsSourceKind SourceKind => _steps?.Count > 0 ? StatisticsSourceKind.ManualHistogram
+            : _teachingMode ? StatisticsSourceKind.TeachingExample : _hasData || _statisticsCount > 0 ? StatisticsSourceKind.PlanMetadata : StatisticsSourceKind.None;
+        public bool IsTeachingMode => _teachingMode;
 
         public StatisticsHistogramControl()
         {
             InitializeComponent();
+            ClearSelection();
         }
 
         public void ClearSelection()
         {
             _steps = null; _hasData = false; _dbccCommandsTemplate = "";
+            _teachingMode = false; _statisticsCount = 0; _manualImportedAt = null; _selectionContext = "当前选择";
+            TeachingModeSwitch.IsChecked = false; TeachingModeSwitch.IsEnabled = false;
+            TxtImportStatus.Text = "";
             _paramName = ""; _compiledValueStr = ""; _runtimeValueStr = "";
             _compiledValueAvailable = _runtimeValueAvailable = false;
             TxtStatsInput.Clear(); DrawCanvas.Children.Clear(); GridStatsUsage.ItemsSource = null;
             TxtParamName.Text = "未采集参数"; TxtCompiledValue.Text = "N/A"; TxtRuntimeValue.Text = "N/A";
             PanelEstimates.Visibility = Visibility.Collapsed; PanelSniffingRatio.Visibility = Visibility.Collapsed;
-            TxtStatus.Text = "未采集当前选择的参数/直方图；不构成健康结论。";
+            UpdateSourcePresentation();
         }
 
         public void LoadParameterData(string paramName, string compiledValStr, string runtimeValStr)
         {
             // Reset previous manual statistics import
             _steps = null;
+            _teachingMode = false; _manualImportedAt = null;
+            TeachingModeSwitch.IsChecked = false; TeachingModeSwitch.IsEnabled = true;
+            TxtImportStatus.Text = "";
             _dbccCommandsTemplate = "";
             TxtStatsInput.Clear();
             PanelEstimates.Visibility = Visibility.Collapsed;
             PanelSniffingRatio.Visibility = Visibility.Collapsed;
-            TxtStatus.Text = "当前显示：概念性教学模拟图表";
-            TxtStatus.Foreground = new SolidColorBrush(Color.FromRgb(21, 101, 192));
-            ((Border)TxtStatus.Parent).Background = new SolidColorBrush(Color.FromRgb(227, 242, 253));
 
             _paramName = paramName;
             _compiledValueAvailable = !string.IsNullOrWhiteSpace(compiledValStr);
@@ -85,6 +97,7 @@ namespace SqlXmlAnalyzer
             TxtRuntimeValue.Text = _runtimeValueAvailable ? _runtimeValueStr : "N/A";
 
             _hasData = true;
+            UpdateSourcePresentation();
 
             // Reapply stats if they are already loaded
             if (_steps != null)
@@ -103,6 +116,8 @@ namespace SqlXmlAnalyzer
             {
                 var stats = SqlXmlAnalyzer.Core.Parsers.StatisticsUsageParser.Parse(doc, ns);
                 GridStatsUsage.ItemsSource = stats;
+                _statisticsCount = stats?.Count ?? 0;
+                UpdateSourcePresentation();
 
                 // Prepopulate DBCC command template for DBA convenience
                 if (_steps == null && (string.IsNullOrWhiteSpace(TxtStatsInput.Text) || TxtStatsInput.Text.StartsWith("--")))
@@ -145,9 +160,58 @@ namespace SqlXmlAnalyzer
             }
         }
 
+        public void SetSelectionContext(string description)
+        {
+            _selectionContext = string.IsNullOrWhiteSpace(description) ? "当前选择" : description;
+            UpdateSourcePresentation();
+        }
+
+        public bool TryLoadHistogram(string input, out string error)
+        {
+            var parsed = StatisticsHistogramParser.Parse(input, out var detectedType);
+            if (parsed == null || parsed.Count == 0)
+            {
+                error = "未能识别有效直方图；请核对列头和完整的 Tab 分隔数据。";
+                TxtImportStatus.Text = error + (_steps != null ? " 当前仍显示上次成功导入的数据。" : " 未改变当前证据状态。");
+                return false;
+            }
+            _steps = parsed; _keyType = detectedType; _manualImportedAt = DateTimeOffset.Now;
+            _teachingMode = false; TeachingModeSwitch.IsChecked = false;
+            TxtImportStatus.Text = ""; error = "";
+            Logger.Info($"Statistics imported manually: {parsed.Count} steps, KeyType={detectedType}");
+            ApplyStatistics();
+            return true;
+        }
+
+        public void SetTeachingMode(bool enabled)
+        {
+            if (DrawCanvas == null || TeachingModeSwitch == null || enabled && (!_hasData || _steps != null)) return;
+            _teachingMode = enabled;
+            if (TeachingModeSwitch.IsChecked != enabled) TeachingModeSwitch.IsChecked = enabled;
+            UpdateSourcePresentation();
+            RedrawHistogram();
+        }
+
+        private void TeachingMode_Changed(object sender, RoutedEventArgs e) => SetTeachingMode(TeachingModeSwitch.IsChecked == true);
+
+        private void UpdateSourcePresentation()
+        {
+            if (TxtStatus == null || HistogramEmptyHint == null) return;
+            TxtStatus.Text = SourceKind switch
+            {
+                StatisticsSourceKind.ManualHistogram => $"{_selectionContext} · 手工导入 {_steps!.Count} 个直方图区间（{_keyType}）；导入时间 {_manualImportedAt:yyyy-MM-dd HH:mm:ss zzz}。采集时间未提供，与当前计划的对应关系未核验；说明性估算不替代 SQL Server 基数估算。",
+                StatisticsSourceKind.TeachingExample => $"{_selectionContext} · 教学模拟：曲线由工具生成，不是当前数据库分布，也不是实测性能。",
+                StatisticsSourceKind.PlanMetadata => $"{_selectionContext} · 已采集参数 / 统计使用元数据；未载入真实直方图，不推断数据分布。",
+                _ => $"{_selectionContext} · 未采集参数或统计使用信息；未载入直方图。"
+            };
+            TxtParameterSource.Text = $"参数来源：计划 ParameterList；编译值{(_compiledValueAvailable ? "已采集" : "未采集")}，运行值{(_runtimeValueAvailable ? "已采集" : "未采集")}。统计使用记录 {_statisticsCount} 条。";
+            TeachingModeSwitch.IsEnabled = _hasData && _steps == null;
+            HistogramEmptyHint.Visibility = _steps == null && !_teachingMode ? Visibility.Visible : Visibility.Collapsed;
+        }
+
         private void DrawCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
         {
-            if (_hasData)
+            if (_hasData || _steps != null)
             {
                 RedrawHistogram();
             }
@@ -164,18 +228,11 @@ namespace SqlXmlAnalyzer
 
             try
             {
-                var parsedSteps = StatisticsHistogramParser.Parse(inputText, out HistogramKeyType detectedType);
-                if (parsedSteps == null || parsedSteps.Count == 0)
+                if (!TryLoadHistogram(inputText, out string error))
                 {
-                    MessageBox.Show("未能识别有效的直方图数据，请检查复制格式是否包含 RANGE_HI_KEY 等表头，或者数据是否完整。", "解析失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(error, "解析失败", MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
                 }
-
-                _steps = parsedSteps;
-                _keyType = detectedType;
-
-                SqlXmlAnalyzer.Logger.Info($"Statistics imported manually: {parsedSteps.Count} steps, KeyType={detectedType}");
-                ApplyStatistics();
             }
             catch (Exception ex)
             {
@@ -187,14 +244,14 @@ namespace SqlXmlAnalyzer
         private void BtnClearStats_Click(object sender, RoutedEventArgs e)
         {
             _steps = null;
+            _manualImportedAt = null; _teachingMode = false; TeachingModeSwitch.IsChecked = false;
+            TxtImportStatus.Text = "";
             TxtStatsInput.Text = _dbccCommandsTemplate;
             PanelEstimates.Visibility = Visibility.Collapsed;
             PanelSniffingRatio.Visibility = Visibility.Collapsed;
-            TxtStatus.Text = "当前显示：概念性教学模拟图表";
-            TxtStatus.Foreground = new SolidColorBrush(Color.FromRgb(21, 101, 192));
-            ((Border)TxtStatus.Parent).Background = new SolidColorBrush(Color.FromRgb(227, 242, 253));
+            UpdateSourcePresentation();
 
-            SqlXmlAnalyzer.Logger.Info("Statistics histogram cleared. Restored mock rendering.");
+            SqlXmlAnalyzer.Logger.Info("Manually imported statistics cleared; no data distribution inferred.");
             RedrawHistogram();
         }
 
@@ -228,9 +285,7 @@ namespace SqlXmlAnalyzer
                 PanelSniffingRatio.Visibility = Visibility.Collapsed;
             }
 
-            TxtStatus.Text = $"已载入 {_steps.Count} 个直方图区间 (类型: {_keyType})；估算仅用于直方图说明，不能替代 SQL Server 基数估算。";
-            TxtStatus.Foreground = new SolidColorBrush(Color.FromRgb(46, 125, 50));
-            ((Border)TxtStatus.Parent).Background = new SolidColorBrush(Color.FromRgb(232, 245, 233));
+            UpdateSourcePresentation();
 
             RedrawHistogram();
         }
@@ -240,15 +295,14 @@ namespace SqlXmlAnalyzer
             try
             {
                 DrawCanvas.Children.Clear();
-                if (!_hasData || DrawCanvas.ActualWidth == 0 || DrawCanvas.ActualHeight == 0) return;
+                if ((!_hasData && _steps == null) || DrawCanvas.ActualWidth == 0 || DrawCanvas.ActualHeight == 0) return;
 
                 double width = DrawCanvas.ActualWidth;
                 double height = DrawCanvas.ActualHeight;
 
                 if (_steps == null)
                 {
-                    // FALLBACK: Draw deterministic mock histogram
-                    DrawMockHistogram(width, height);
+                    if (_teachingMode) DrawMockHistogram(width, height);
                 }
                 else
                 {

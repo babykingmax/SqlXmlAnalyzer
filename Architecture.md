@@ -4,15 +4,17 @@
 
 当前执行计划工作区继续使用 WPF＋Nodify。`PlanWorkspaceView` 组织语句选择、问题/索引/检查状态、计划图/热点算子、详情和按需辅助材料；`PlanWorkspaceViewModel.Presentation` 管理展示、筛选与选择。计划、语句及算子联动继续使用完整 `PlanLocation` 身份，不以裸 NodeId 代替跨语句身份。
 
-`PlanGraphNodeMetrics` 为卡片与连线锚点提供统一尺寸。`PlanGraphLayoutService` 使用迭代式子树轮廓布局，支持水平/垂直、折叠和分页森林，保留输入顺序。图容器每页最多 64 个；定位与查找仍覆盖全部节点，通过分页提交进入目标节点所在范围。
+`PlanGraphNodeMetrics` 提供标准 260×88 与紧凑 140×92 DIP 尺寸及各自间距，布局、连线锚点和概览共用。`PlanGraphLayoutService` 保留迭代式轮廓计算；`PlanGraphSnapshot` 保存完整拓扑、独立坐标及尺寸快照，`PlanGraphOverview` 轻量绘制完整概览。`PlanGraphSliceService` 对不超过 64 个算子的 QueryPlan 保留全部深度；首次读取包含全部根，显式分支阅读只包含选中子树。大计划保持根加三层输入／最多 64 卡片，以真实边和节点下方的边界入口导航。`PlanGraphNavigationState` 保存范围、完整选择身份、完整小计划标记和返回视口。
 
-`PlanGraphControl.Async/Presentation` 将数据提交和视口操作分开协调：适应意图保留到当前页和视口可测量时；后一次缩放、定位或实际画布平移使旧定位 continuation 失效。`PlanGraphEditor` 同步比例与平移变换，并处理 Nodify 定位动画和最低缩放约束。普通最小比例为 2%，明确适应操作可根据范围临时降低；恢复普通比例后还原范围。此策略保证几何容纳，不保证极小视口的文字可读性。
+导航审查加固：工作区仅保护图初始化的同步回写，异步等待期间继续接收用户输入，避免自动根选择清空诊断与跨语句证据。返回概览通过 `ApplyReadingRange` 恢复切片元数据、阅读标记和边界菜单，不构造新卡片；旧分支任务仍由源／页版本取消。对应集成回归及生产窗口验证见[导航加固记录](DOCS/verification/plan-workspace-redesign/navigation-hardening.md)。
 
-图、表和详情复用已有算子事实与指标状态；缺失运行数据不补零，估算成本不表达为耗时。`WorkspaceThemeService` 与局部 ToolTip 模板统一提示框背景及文字主题。显示偏好保存在本机；当前工作区默认布局属于已实现状态，评估提出的默认工作方式调整尚未实施。
+`PlanGraphControl.Async/Navigation/Presentation` 将切片提交和视口操作分开协调：新分支以 100% 进入，普通选择不移动视口；返回恢复范围、选择、中心和比例。后一次缩放、定位或实际画布平移使旧恢复任务失效。`PlanGraphEditor` 同步比例与平移变换，并处理 Nodify 定位动画和最低缩放约束。仅显式适应当前范围可以缩小卡片；普通缩放下限为 2%，适应操作可临时降低。完整概览有独立视口，几何适应结果不替代分支阅读的可读性验收。
+
+图、表和详情复用已有算子事实与指标状态；缺失运行数据不补零，估算成本不表达为耗时。桌面 `PlanDiagnosticPresentationIndex` 严格区分算子所属诊断和范围相关证据；`PlanDetailsSelection` 明确语句、节点、诊断、检查意图，不通过有无 SelectedIssue 推断。`WorkspaceThemeService` 统一提示框主题；本地布局版本 2 迁移保留栏宽、列和图指标，首次重置面板开关，随后恢复用户偏好。
 
 能力边界：桌面读取已捕获的计划/参数/统计使用信息；真实直方图可手工导入。`LocalDbSqlSemanticRunner` 只用于受限隔离语义场景验证，不能作为通用在线采集或性能收益验证。CLI、分析规则 ID、报告契约和 XML 解析边界不因这次桌面优化而重新定义。
 
-后续 PW-01～PW-06 见[当前设计与差距评估](DOCS/plan-workspace-design-and-gap-assessment.md)，验证状态见[任务矩阵](DOCS/verification/plan-workspace-redesign/acceptance-matrix.md)。尤其 `BuildOperatorReports` 将部分范围级诊断汇入首算子的兼容行为，目前会影响节点徽标含义；PW-02 必须按原始范围设计显示和验证，不能通过改变原诊断身份或默认严重度掩盖问题。
+本轮 PW-01～PW-05 见[可读优先设计](DOCS/plan-workspace-readable-first.md)，PW-06 仍为后续范围。`BuildOperatorReports` 的兼容行为和报告内容保留，桌面通过独立投影消费完整报告，避免首算子范围归集影响徽标、tooltip 和自动折叠。Ctrl＋滚轮、平移与拖动阈值只作用于计划图，不改全局 Nodify 映射。验证状态见[任务矩阵](DOCS/verification/plan-workspace-redesign/acceptance-matrix.md)。
 
 ## IMP-30：发布与恢复边界
 
@@ -50,7 +52,7 @@ WPF `DiagnosticPackageViewModel` 管理可选内容、异步准备/保存、预�
 
 ## IMP-26：异步操作与视图提交
 
-AnalysisSessionCoordinator 管理九态、请求号、Revision、令牌和阶段计时；AnalysisOperationViewModel 提供状态栏取消。DocumentAnalysisUiActionService 等待分析和首屏图提交后终结请求。PlanWorkspaceUiActionService 在后台准备模型，通过 UiBatchScheduler 提交有界更新；PlanGraphPageService 限制每页 64 个图容器，AllNodes 保留完整指标数据。XEL 初次选择复用打开请求，改写审核复用原诊断快照。异常、DUMP、日志及可测边界见 [IMP-26](DOCS/IMP-26异步状态取消与大图性能.md)。
+AnalysisSessionCoordinator 管理九态、请求号、Revision、令牌和阶段计时；AnalysisOperationViewModel 提供状态栏取消。DocumentAnalysisUiActionService 等待分析和首屏图提交后终结请求。PlanWorkspaceUiActionService 在后台准备模型，通过 UiBatchScheduler 提交有界更新；IMP-26 的 PlanGraphPageService 原为全局分页，PW-01 已将执行计划阅读改为最多 64 个图容器的连通切片，AllNodes 继续保留完整指标数据。XEL 初次选择复用打开请求，改写审核复用原诊断快照。异常、DUMP、日志及可测边界见 [IMP-26](DOCS/IMP-26异步状态取消与大图性能.md)。
 
 
 ## IMP-25：工作区交互与语义主题

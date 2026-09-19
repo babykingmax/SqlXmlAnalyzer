@@ -7,31 +7,28 @@ namespace SqlXmlAnalyzer.Tests;
 public sealed class PlanGraphPagingTests
 {
     [Theory]
-    [InlineData(0, 0, 0, 0)]
-    [InlineData(1, 0, 0, 1)]
-    [InlineData(100, 0, 0, 64)]
-    [InlineData(100, 99, 64, 36)]
-    [InlineData(1000, 999, 960, 40)]
-    [InlineData(5000, 4999, 4992, 8)]
-    [InlineData(5000, int.MaxValue, 4992, 8)]
-    [InlineData(100, -1, 0, 64)]
-    public void Page_BoundsEveryContainerWindow(int total, int index, int start, int count)
+    [InlineData(100)]
+    [InlineData(1000)]
+    [InlineData(5000)]
+    public void BranchBoundaries_KeepEveryOperatorReachableWithoutDisconnectedPages(int total)
     {
-        var page = PlanGraphPageService.ForIndex(total, index);
-        page.Start.Should().Be(start); page.Count.Should().Be(count); page.Total.Should().Be(total);
-        page.Count.Should().BeLessThanOrEqualTo(PlanGraphPageService.MaximumVisibleNodes);
-    }
-
-    [Fact]
-    public void Pages_CoverEveryOperatorExactlyOnceWithoutDiscardingTail()
-    {
-        var indices = new List<int>();
-        for (int index = 0; index < 5000; index += PlanGraphPageService.MaximumVisibleNodes)
+        var plan = new Core.Models.PlanQueryPlanKey(new(new("navigation", 0), 0), 0);
+        Core.Models.PlanOperatorKey Key(int index) => new(plan, index.ToString(), index);
+        var snapshot = new PlanGraphSnapshot(Enumerable.Range(0, total).Select(index => new PlanGraphSnapshotNode(
+            Key(index), index == 0 ? null : Key(index - 1), "Scan", "", index * 332, 0)));
+        var pending = new Queue<Core.Models.PlanOperatorKey>();
+        var reached = new HashSet<Core.Models.PlanOperatorKey>();
+        pending.Enqueue(Key(0));
+        var service = new PlanGraphSliceService();
+        while (pending.TryDequeue(out var root))
         {
-            var page = PlanGraphPageService.ForIndex(5000, index);
-            indices.AddRange(Enumerable.Range(page.Start, page.Count));
+            var slice = service.Create(snapshot, root);
+            slice.Keys.Length.Should().BeLessThanOrEqualTo(64);
+            reached.UnionWith(slice.Keys);
+            foreach (var boundary in slice.Boundaries.Where(boundary => boundary.Reason != PlanGraphBoundaryReason.Parent))
+                pending.Enqueue(boundary.DestinationKey);
         }
-        indices.Should().Equal(Enumerable.Range(0, 5000));
+        reached.Should().BeEquivalentTo(Enumerable.Range(0, total).Select(Key));
     }
 
     [Fact]

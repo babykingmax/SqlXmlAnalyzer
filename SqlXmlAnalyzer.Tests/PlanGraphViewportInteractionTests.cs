@@ -73,7 +73,7 @@ public sealed class PlanGraphViewportInteractionTests
         pending.IsCompleted.Should().BeFalse();
         graph.FitCurrentGraph();
         await pending;
-        graph.Nodes.Should().HaveCount(64);
+        graph.Nodes.Should().ContainSingle("the requested operator is a leaf, so its connected branch contains one card");
         AssertGraphFits(graph);
         double zoom = Editor(graph).ViewportZoom;
         Point location = Editor(graph).ViewportLocation;
@@ -181,18 +181,11 @@ public sealed class PlanGraphViewportInteractionTests
         graph.FitCurrentGraph();
         var editor = Editor(graph);
         double previousZoom = editor.ViewportZoom;
-        var previousModifier = EditorGestures.Mappings.Editor.ZoomModifierKey;
-        try
-        {
-            EditorGestures.Mappings.Editor.ZoomModifierKey = Keyboard.Modifiers;
-            editor.RaiseEvent(new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, 120)
-                { RoutedEvent = Mouse.MouseWheelEvent, Source = editor });
-        }
-        finally { EditorGestures.Mappings.Editor.ZoomModifierKey = previousModifier; }
+        ((PlanGraphEditor)editor).HandleGraphWheel(120, ModifierKeys.Control, new Point(125, 180));
         double mouseZoom = editor.ViewportZoom;
         Point mouseLocation = editor.ViewportLocation;
         if (atLimit) mouseZoom.Should().Be(editor.MaxViewportZoom);
-        else mouseZoom.Should().BeGreaterThan(previousZoom, "the event must pass through Nodify's actual wheel handler");
+        else mouseZoom.Should().BeGreaterThan(previousZoom, "the local Ctrl+wheel path must apply immediately");
         await pending;
         editor.ViewportZoom.Should().Be(mouseZoom);
         editor.ViewportLocation.Should().Be(mouseLocation);

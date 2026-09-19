@@ -91,6 +91,32 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="GraphToolbarButton" TargetType="Button" BasedOn="{StaticResource GraphButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsCompactGraph}" Value="True">
+                    <Setter Property="Height" Value="20"/>
+                    <Setter Property="Padding" Value="6,0"/>
+                    <Setter Property="Margin" Value="1,0"/>
+                    <Setter Property="FontSize" Value="13"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="OverviewModeButton" TargetType="Button" BasedOn="{StaticResource GraphToolbarButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsOverview}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="BranchModeButton" TargetType="Button" BasedOn="{StaticResource GraphToolbarButton}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsBranch}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/>
+                    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </UserControl.Resources>
     <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource SurfaceBrush}" CornerRadius="4">
         <Grid>
@@ -99,28 +125,29 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="4">
-                <WrapPanel VerticalAlignment="Center">
-                    <TextBlock Text="指标" Margin="4,0" VerticalAlignment="Center"/>
-                    <ComboBox x:Name="CmbViewMode" SelectedIndex="0" Width="138" MinHeight="28" Margin="2" AutomationProperties.Name="图指标"
-                              SelectionChanged="CmbViewMode_SelectionChanged">
+            <ToolBarTray Height="{Binding GraphToolbarHeight}" Background="{DynamicResource SurfaceBrush}" ToolBarTray.IsLocked="True">
+                <ToolBar Background="{DynamicResource SurfaceBrush}" Padding="0" BorderThickness="0" Height="{Binding GraphToolbarHeight}" Band="0" BandIndex="0">
+                    <Button Content="完整概览" Style="{StaticResource OverviewModeButton}" Click="ShowOverview_Click" ToolTip="查看当前完整 QueryPlan；结构概览不替代节点阅读"/>
+                    <Button Content="阅读分支" Style="{StaticResource BranchModeButton}" Click="ReadBranch_Click" ToolTip="以 100% 阅读选中子树；小计划保留全部深度，大计划最多三层输入／64 个节点"/>
+                    <Button Content="返回" Style="{StaticResource GraphToolbarButton}" Click="BackGraph_Click" IsEnabled="{Binding CanNavigateBack}" ToolTip="返回上一范围、选择和视口（Alt+Left）"/>
+                    <Separator/>
+                    <ComboBox x:Name="CmbViewMode" SelectedIndex="0" Width="130" Height="{Binding GraphCommandHeight}" MinHeight="{Binding GraphCommandHeight}" Padding="4,0" FontSize="13" Margin="2,0" AutomationProperties.Name="图指标" SelectionChanged="CmbViewMode_SelectionChanged">
                         <ComboBoxItem Content="估算成本占比"/>
                         <ComboBoxItem Content="估算 CPU / I/O"/>
                         <ComboBoxItem Content="实际 / 估算行数"/>
                     </ComboBox>
-                    <TextBox x:Name="GraphSearch" Width="145" Margin="6,2,0,2" Padding="5,3" MinHeight="28"
-                             ToolTip="搜索算子、对象或 Node ID；Enter 查找下一项" AutomationProperties.Name="查找算子"
-                             KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"/>
-                    <Button Content="查找" Style="{StaticResource GraphButton}" Click="FindNode_Click"/>
+                    <TextBox x:Name="GraphSearch" Width="130" Margin="4,0,0,0" Padding="4,0" FontSize="13" Height="{Binding GraphCommandHeight}" MinHeight="{Binding GraphCommandHeight}" ToolTip="搜索完整计划的算子、对象或 Node ID；Enter 查找下一项" AutomationProperties.Name="查找算子" KeyDown="SearchBox_KeyDown" TextChanged="SearchBox_TextChanged"/>
+                    <Button Content="查找" Style="{StaticResource GraphToolbarButton}" Click="FindNode_Click"/>
                     <TextBlock x:Name="SearchResultText" Margin="4,0" VerticalAlignment="Center" FontSize="11"/>
-                    <Button Content="适应图" Style="{StaticResource GraphButton}" Click="FitGraph_Click" ToolTip="缩放并居中当前分段"/>
-                    <Button Content="−" Style="{StaticResource GraphButton}" Click="ZoomOut_Click" AutomationProperties.Name="缩小计划图"/>
-                    <Button Content="100%" Style="{StaticResource GraphButton}" Click="ResetZoom_Click" ToolTip="恢复原始大小"/>
-                    <Button Content="+" Style="{StaticResource GraphButton}" Click="ZoomIn_Click" AutomationProperties.Name="放大计划图"/>
-                    <Button Content="定位选中" Style="{StaticResource GraphButton}" Click="LocateSelected_Click"/>
-                    <Button x:Name="DisplaySettingsButton" Content="显示设置" Style="{StaticResource GraphButton}" Click="DisplaySettings_Click"/>
-                </WrapPanel>
-            </Border>
+                    <Button Content="适应图" Style="{StaticResource GraphToolbarButton}" Click="FitGraph_Click" ToolTip="适应当前范围（可能缩小）；需要阅读文字时使用 100%"/>
+                    <Button Content="−" Style="{StaticResource GraphToolbarButton}" Click="ZoomOut_Click" AutomationProperties.Name="缩小计划图"/>
+                    <Button Content="100%" Style="{StaticResource GraphToolbarButton}" Click="ResetZoom_Click" ToolTip="恢复原始大小"/>
+                    <Button Content="+" Style="{StaticResource GraphToolbarButton}" Click="ZoomIn_Click" AutomationProperties.Name="放大计划图"/>
+                    <Button Content="定位选中" Style="{StaticResource GraphToolbarButton}" Click="LocateSelected_Click"/>
+                    <Button x:Name="DisplaySettingsButton" Content="显示设置" Style="{StaticResource GraphToolbarButton}" Click="DisplaySettings_Click"/>
+                    <CheckBox Content="紧凑节点" IsChecked="{Binding CompactNodes}" VerticalAlignment="Center" Margin="6,0" FontSize="13" ToolTip="保持 13 DIP 标题，使用窄卡片及紧凑间距；不改变节点与指标"/>
+                </ToolBar>
+            </ToolBarTray>
             <Popup x:Name="DisplaySettingsPopup" PlacementTarget="{Binding ElementName=DisplaySettingsButton}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True">
                 <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="14" CornerRadius="4">
                     <StackPanel Width="235">
@@ -144,14 +171,15 @@
                 </Border>
             </Popup>
             <local:PlanGraphEditor x:Name="Editor" Grid.Row="1" VirtualizingPanel.IsVirtualizing="False" MinViewportZoom="0.02"
-                                 ItemsSource="{Binding Nodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" Connections="{Binding Connections}"
+                                 Visibility="{Binding IsBranch, Converter={StaticResource BoolToVis}}" ItemsSource="{Binding Nodes}" SelectedItem="{Binding SelectedNode, Mode=TwoWay}" Connections="{Binding Connections}"
                                  Background="Transparent" SnapsToDevicePixels="True" UseLayoutRounding="True"
                                  PreviewMouseLeftButtonDown="Editor_PreviewMouseLeftButtonDown" PreviewMouseMove="Editor_PreviewMouseMove"
                                  PreviewMouseLeftButtonUp="Editor_PreviewMouseLeftButtonUp">
                 <nodify:NodifyEditor.ItemTemplate>
                     <DataTemplate DataType="{x:Type local:PlanNodeViewModel}">
                         <local:AccessiblePlanNode>
-                                <Border x:Name="NodeCard" Width="{x:Static graphServices:PlanGraphNodeMetrics.Width}" Height="{x:Static graphServices:PlanGraphNodeMetrics.Height}"
+                            <StackPanel Width="{Binding CardWidth}">
+                                <Border x:Name="NodeCard" Width="{Binding CardWidth}" Height="{Binding CardHeight}"
                                         Style="{StaticResource PlanNodeCard}">
                                     <Border.ContextMenu><ContextMenu><MenuItem Header="复制节点信息" Click="CopyNodeInfo_Click"/></ContextMenu></Border.ContextMenu>
                                     <Border.ToolTip>
@@ -179,6 +207,7 @@
                                         </ToolTip>
                                     </Border.ToolTip>
                                     <Grid>
+                                    <Grid Visibility="{Binding StandardCardVisibility}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="4"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                         <Border Background="{Binding DynamicBackgroundBrush}" CornerRadius="5,0,0,5"/>
                                         <Grid Grid.Column="1" Margin="8,7,8,6">
@@ -222,18 +251,48 @@
                                             </Border>
                                         </Grid>
                                     </Grid>
+                                    <Grid Visibility="{Binding CompactCardVisibility}" Margin="6,4">
+                                        <Grid.RowDefinitions><RowDefinition Height="20"/><RowDefinition Height="30"/><RowDefinition Height="14"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="22"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/></Grid.ColumnDefinitions>
+                                        <Path Data="{Binding IconGeometry}" Fill="{Binding IconBrush}" Width="18" Height="18" Stretch="Uniform" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+                                        <Border Grid.Column="1" Visibility="{Binding DiagnosticBadgeVisibility}" CornerRadius="3" HorizontalAlignment="Center" Padding="3,0" ToolTip="{Binding DiagnosticSummary}">
+                                            <Border.Style><Style TargetType="Border">
+                                                <Setter Property="Background" Value="{DynamicResource SelectionBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource InfoBrush}"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding DiagnosticSeverity}" Value="严重"><Setter Property="Background" Value="{DynamicResource CriticalSurfaceBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource CriticalBrush}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding DiagnosticSeverity}" Value="警告"><Setter Property="Background" Value="{DynamicResource WarningSurfaceBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource WarningBrush}"/></DataTrigger>
+                                                </Style.Triggers>
+                                            </Style></Border.Style>
+                                            <TextBlock Text="{Binding DiagnosticBadgeText}" FontSize="11" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <Button x:Name="CompactCollapseNodeButton" Grid.Column="2" Content="{Binding CollapseButtonText}" Visibility="{Binding CollapseButtonVisibility}" Click="ToggleCollapse_Click"
+                                                Style="{StaticResource GraphButton}" Width="20" Height="20" Padding="0" Margin="0" ToolTip="{Binding CollapseActionLabel}" AutomationProperties.Name="{Binding CollapseActionLabel}"/>
+                                        <TextBlock x:Name="CompactOperatorName" Grid.Row="1" Grid.ColumnSpan="3" Text="{Binding PhysicalOp}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                                                   TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding CompactObjectDisplay}" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                   Visibility="{Binding DataContext.NodeMetricsVisible, RelativeSource={RelativeSource AncestorType={x:Type local:PlanGraphControl}}, Converter={StaticResource BoolToVis}}"/>
+                                        <TextBlock Grid.Row="3" Grid.ColumnSpan="3" Text="{Binding PrimaryDisplayValue}" FontSize="11" Foreground="{DynamicResource TextBrush}" TextAlignment="Center" VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis" ToolTip="{Binding PrimaryMetricHelp}"
+                                                   Visibility="{Binding DataContext.NodeMetricsVisible, RelativeSource={RelativeSource AncestorType={x:Type local:PlanGraphControl}}, Converter={StaticResource BoolToVis}}"/>
+                                    </Grid>
+                                    </Grid>
                                 </Border>
+                                <Button x:Name="NodeBoundaryButton" Content="{Binding BoundaryLabel}" Visibility="{Binding BoundaryVisibility}" Click="NodeBoundary_Click"
+                                        Style="{StaticResource GraphButton}" Height="24" Margin="0,2,0,0" Padding="3,0" FontSize="12"
+                                        AutomationProperties.Name="{Binding BoundaryLabel}" ToolTip="查看此处尚未显示的输入；多个输入可搜索选择"/>
+                            </StackPanel>
                         </local:AccessiblePlanNode>
                     </DataTemplate>
                 </nodify:NodifyEditor.ItemTemplate>
                 <nodify:NodifyEditor.ItemContainerStyle>
                     <Style TargetType="{x:Type nodify:ItemContainer}">
                         <Setter Property="Location" Value="{Binding Location, Mode=TwoWay}"/>
+                        <Setter Property="IsDraggable" Value="False"/>
                         <Setter Property="SelectedBrush" Value="{DynamicResource AccentBrush}"/>
                         <Setter Property="HighlightBrush" Value="{DynamicResource AccentBrush}"/>
                         <Setter Property="SelectedBorderThickness" Value="2"/>
-                        <Setter Property="MinWidth" Value="{x:Static graphServices:PlanGraphNodeMetrics.Width}"/>
-                        <Setter Property="MinHeight" Value="{x:Static graphServices:PlanGraphNodeMetrics.Height}"/>
+                        <Setter Property="MinWidth" Value="{Binding CardWidth}"/>
+                        <Setter Property="MinHeight" Value="{Binding CardHeight}"/>
                         <Setter Property="Padding" Value="0"/>
                         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -266,28 +325,28 @@
                     </DataTemplate>
                 </nodify:NodifyEditor.ConnectionTemplate>
             </local:PlanGraphEditor>
+            <local:PlanGraphOverview x:Name="Overview" Grid.Row="1" Visibility="{Binding IsOverview, Converter={StaticResource BoolToVis}}"/>
             <TextBlock x:Name="EmptyHint" Grid.Row="1" Text="打开执行计划文件开始分析" HorizontalAlignment="Center" VerticalAlignment="Center"
                        TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" FontSize="13" Visibility="Collapsed"/>
-            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="6,3">
-                <StackPanel>
-                    <WrapPanel>
-                        <TextBlock Text="{Binding PageDescription}" FontSize="11" VerticalAlignment="Center" AutomationProperties.Name="图显示范围"/>
-                        <Button Content="上一组" Click="PreviousGraphPage_Click" IsEnabled="{Binding CanPreviousPage}" Style="{StaticResource GraphButton}"/>
-                        <Button Content="下一组" Click="NextGraphPage_Click" IsEnabled="{Binding CanNextPage}" Style="{StaticResource GraphButton}"/>
-                        <TextBlock Text="{Binding HiddenNodesDescription}" FontSize="11" VerticalAlignment="Center" Margin="6,0"/>
-                        <ComboBox x:Name="CrossPageSelector" Width="250" Margin="4,2" DisplayMemberPath="Label" IsEditable="True" IsReadOnly="True" Text="跨页关系：选择算子继续查看" SelectionChanged="CrossPageSelector_SelectionChanged"
-                                  AutomationProperties.Name="跨页算子关系" ToolTip="跨页关系：选择父子算子继续查看" Visibility="Collapsed"
-                                  MaxDropDownHeight="320" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
-                            <ComboBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ComboBox.ItemsPanel>
-                        </ComboBox>
-                    </WrapPanel>
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding ZoomDescription, StringFormat='缩放 {0}'}" Margin="10,0,0,0"
-                                   FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.Name="当前缩放比例"/>
-                        <TextBlock Text="{Binding GraphLegend}" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap"/>
-                    </DockPanel>
-                </StackPanel>
+            <Border Grid.Row="2" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="6,0" Height="{Binding GraphFooterHeight}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{Binding BreadcrumbDescription}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="12" AutomationProperties.Name="图显示范围与上游路径" ToolTip="{Binding BranchDescription}"/>
+                    <Button Grid.Column="1" x:Name="BoundaryMenuButton" Content="路径 / 输入…" Click="BoundaryMenu_Click" Style="{StaticResource GraphToolbarButton}" ToolTip="查看完整上游路径、父级与未显示输入"/>
+                    <TextBlock Grid.Column="2" Text="{Binding ZoomDescription}" Margin="10,0,2,0" FontSize="11" VerticalAlignment="Center" ToolTip="{Binding GraphLegend}" AutomationProperties.Name="当前缩放比例"/>
+                </Grid>
             </Border>
+            <Popup x:Name="BoundaryPopup" PlacementTarget="{Binding ElementName=BoundaryMenuButton}" Placement="Top" StaysOpen="False" AllowsTransparency="True">
+                <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="12" CornerRadius="4">
+                    <StackPanel Width="440">
+                        <TextBlock Text="上游路径、父级与未显示输入" FontSize="13" Margin="0,0,0,5"/>
+                        <TextBlock Text="{Binding HiddenNodesDescription}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                        <TextBox x:Name="BoundarySearch" TextChanged="BoundarySearch_TextChanged" Padding="5" AutomationProperties.Name="搜索上游路径与未显示输入" ToolTip="搜索上游层级、对象、Node ID 或输入序号"/>
+                        <ListBox x:Name="CrossPageSelector" MaxHeight="280" MinHeight="60" Margin="0,6,0,0" DisplayMemberPath="Label" SelectionChanged="CrossPageSelector_SelectionChanged"
+                                 AutomationProperties.Name="上游路径与输入关系" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True" ScrollViewer.HorizontalScrollBarVisibility="Auto"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
             <Popup x:Name="ToastPopup" Placement="Center" PlacementTarget="{Binding ElementName=Editor}" StaysOpen="False" IsHitTestVisible="False" AllowsTransparency="True">
                 <Border Background="{DynamicResource SurfaceBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="12,8" CornerRadius="4"><TextBlock Text="节点信息已复制"/></Border>
             </Popup>

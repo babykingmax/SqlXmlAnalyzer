@@ -156,6 +156,7 @@ internal sealed class PlanWorkspaceUiActionService
             }, token);
             token.ThrowIfCancellationRequested();
             if (!Current()) return false;
+            Task graphApplication;
             _updating = true;
             try
             {
@@ -169,12 +170,15 @@ internal sealed class PlanWorkspaceUiActionService
                 if (ownsOperation)
                 {
                     _diff.SetSql(sql, workspace.Model?.Statements.Count == 1 ? _model.CurrentRewriteReview?.PreviewSql ?? sql : sql, null);
-                    var source = selection.Choice.QueryPlan == null ? null : workspace.Model!.GetQueryPlanSource(selection.Choice.QueryPlan.Key);
-                    _statistics.LoadFromPlan(source == null ? new XDocument() : new XDocument(new XElement(source)), ns);
                 }
+                _statistics.LoadFromSelection(workspace.Model!, selection.Choice);
+                // Initialization selects the branch root synchronously. It is presentation
+                // state, not a new operator intent: keep the pending diagnostic/evidence.
+                // Release the guard before awaiting so later user input remains effective.
+                graphApplication = _view.NodifyGraph.ApplyPreparedAsync(document, ns, prepared.Graph, token);
             }
             finally { _updating = false; }
-            await _view.NodifyGraph.ApplyPreparedAsync(document, ns, prepared.Graph, token);
+            await graphApplication;
             if (!Current()) return false;
             PlanSourceTarget? sourceTarget;
             do
@@ -245,9 +249,7 @@ internal sealed class PlanWorkspaceUiActionService
         foreach (var root in _tree.BuildScopedOperatorTree(selection.Operators, ns))
             _view.OperatorTree.Items.Add(_renderer.Render(root));
         foreach (var index in selection.MissingIndexes) _model.MissingIndexes.Add(index);
-        // Statistics only needs a read-only presentation copy of this QueryPlan, never an identity lookup.
-        var source = selection.Choice.QueryPlan == null ? null : workspace.Model!.GetQueryPlanSource(selection.Choice.QueryPlan.Key);
-        _statistics.LoadFromPlan(source == null ? new XDocument() : new XDocument(new XElement(source)), ns);
+        _statistics.LoadFromSelection(workspace.Model!, selection.Choice);
     }
 
     private void RenderSource()
@@ -258,7 +260,10 @@ internal sealed class PlanWorkspaceUiActionService
             _view.NodifyGraph.SelectedNode = null; _view.RecostDataGrid.SelectedItem = null;
             _view.PropertiesGrid.ItemsSource = null; return;
         }
-        _view.NodifyGraph.SelectOperator(key);
+        // A mouse selection already selected this node. Updating its facts must not
+        // recenter the graph underneath the pointer. Explicit issue/evidence navigation may locate it.
+        if (_model.PlanWorkspace.DetailsKind != PlanDetailsKind.Operator || _view.NodifyGraph.SelectedNode?.Identity != key)
+            _view.NodifyGraph.SelectOperator(key);
         var node = _view.NodifyGraph.SelectedNode;
         _view.RecostDataGrid.SelectedItem = node;
         if (node?.RawElement != null)

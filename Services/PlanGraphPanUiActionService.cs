@@ -22,8 +22,9 @@ namespace SqlXmlAnalyzer.Services
                 return currentState;
             }
 
-            captureMouse();
-            return _panInteractionService.Begin(pointerPosition);
+            // Capture only after a deliberate drag. A click must not put the
+            // editor into a captured state or start Nodify's marquee gesture.
+            return _panInteractionService.Arm(pointerPosition);
         }
 
         public Core.Services.PlanGraphPanState Pan(
@@ -31,9 +32,18 @@ namespace SqlXmlAnalyzer.Services
             Point currentPointerPosition,
             Point currentViewportLocation,
             double viewportZoom,
-            Action<Point> setViewportLocation)
+            Action<Point> setViewportLocation,
+            Func<bool>? captureMouse = null)
         {
             ArgumentNullException.ThrowIfNull(setViewportLocation);
+
+            if (state.IsPending)
+            {
+                if (!_panInteractionService.ExceedsDragThreshold(state, currentPointerPosition,
+                    SystemParameters.MinimumHorizontalDragDistance, SystemParameters.MinimumVerticalDragDistance)) return state;
+                if (captureMouse != null && !captureMouse()) return _panInteractionService.End(state);
+                state = _panInteractionService.Begin(state.LastPointerPosition);
+            }
 
             Core.Services.PlanGraphPanUpdate? update =
                 _panInteractionService.Pan(
@@ -57,12 +67,7 @@ namespace SqlXmlAnalyzer.Services
         {
             ArgumentNullException.ThrowIfNull(releaseMouseCapture);
 
-            if (!state.IsPanning)
-            {
-                return state;
-            }
-
-            releaseMouseCapture();
+            if (state.IsPanning) releaseMouseCapture();
             return _panInteractionService.End(state);
         }
 

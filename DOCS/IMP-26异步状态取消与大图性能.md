@@ -1,5 +1,7 @@
 # IMP-26：异步状态、取消与大图性能
 
+2026-09-11 后续说明：执行计划图已由全局 64 节点分页改为最多 64 卡片的连通分支，并增加独立完整概览与范围返回。当前桌面行为见[PW-01～PW-05 规格](plan-workspace-readable-first.md)及[验证记录](verification/plan-workspace-redesign/readable-first-validation.json)。下文保留 IMP-26 当时的实现与测试证据；操作状态、源版本和取消机制继续复用。
+
 实施日期：2026-09-10。测试和性能原始记录见 [验证说明](verification/IMP-26/README.md)，最终构建输入见 [source-inputs.json](verification/IMP-26/source-inputs.json)。本工作区仍包含前置 IMP-23/24/25 的未提交修改。
 
 审查后的连续选择、首屏翻页、连线布局及显示选项修复见 [审查修复与加固说明](IMP-26审查修复与加固说明.md)；修复后的测试与构建输入单独保存在 [新验证目录](verification/IMP-26-hardening/README.md)。

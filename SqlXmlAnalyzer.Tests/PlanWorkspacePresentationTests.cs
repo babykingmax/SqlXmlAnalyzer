@@ -42,6 +42,28 @@ public sealed class PlanWorkspacePresentationTests
     }
 
     [Theory]
+    [InlineData(IssueSeverity.Critical, DiagnosticConfidence.High, "严重", "高")]
+    [InlineData(IssueSeverity.Warning, DiagnosticConfidence.Medium, "警告", "中")]
+    [InlineData(IssueSeverity.Info, DiagnosticConfidence.Low, "提示", "低")]
+    [InlineData(IssueSeverity.Warning, DiagnosticConfidence.Unspecified, "警告", null)]
+    public void DiagnosticSubtitle_UsesChineseLabelsAndOmitsUnspecifiedConfidence(
+        IssueSeverity severity, DiagnosticConfidence confidence, string severityLabel, string? confidenceLabel)
+    {
+        var document = Plan();
+        var engine = Engine();
+        engine.RegisterRule(new NativeRule("TEST_SUBTITLE", context => RuleEvaluation.Hit(
+            Proposal(context, "字幕展示", severity, confidence))));
+        var report = engine.AnalyzePlanDetailed(document, PlanIdentityModelTests.Ns);
+        var vm = Open(document, report);
+        vm.SelectedIssue = vm.Findings[0];
+
+        vm.DetailSubtitle.Should().Be($"{vm.SelectedIssue.ScopeLabel} · {severityLabel}"
+            + (confidenceLabel == null ? "" : $" · 置信度 {confidenceLabel}"));
+        vm.SelectedIssue.Diagnostic!.Severity.Should().Be(severity);
+        vm.SelectedIssue.Diagnostic.Confidence.Should().Be(confidence);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ThousandsOfSkippedChecks_DoNotCrowdFindingsOrProduceHealthyEmptyState(bool hasFinding)

@@ -6,11 +6,180 @@ using SqlXmlAnalyzer.Core.Services;
 using SqlXmlAnalyzer.Core.ViewModels;
 using SqlXmlAnalyzer.Services;
 using SqlXmlAnalyzer.Views;
+using SqlXmlAnalyzer.Core.Rules;
+using static SqlXmlAnalyzer.Tests.Rules.DiagnosticProtocolTests;
 
 namespace SqlXmlAnalyzer.Tests;
 
 public sealed class PlanWorkspaceAsyncInteractionTests
 {
+    [Fact]
+    public void InitialRender_KeepsStatementFactsUntilTheUserSelectsANode() => PlanGraphAsyncInteractionTests.RunSta(async () =>
+    {
+        var (model, view, _, service, sessions) = CreateWorkspace();
+        using (sessions)
+        {
+            (await service.PendingRender).Should().BeTrue();
+            model.PlanWorkspace.DetailsKind.Should().Be(PlanDetailsKind.Statement);
+            model.PlanWorkspace.SourceTarget.Should().BeNull();
+            view.NodifyGraph.SelectedNode.Should().BeNull();
+            view.NodifyGraph.Nodes.Should().NotBeEmpty();
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DiagnosticSelectedDuringPreparation_SurvivesTheLatestGraphCommit(bool replaceSelection) => PlanGraphAsyncInteractionTests.RunSta(async () =>
+    {
+        var (model, view, _, service, sessions) = CreateWorkspace();
+        using (sessions)
+        {
+            await service.PendingRender;
+            var workspace = model.PlanWorkspace;
+            workspace.SelectedStatement = workspace.Statements[1];
+            var earlier = service.PendingRender;
+            if (replaceSelection) workspace.SelectedStatement = workspace.Statements[0];
+            service.PendingRender.IsCompleted.Should().BeFalse();
+            var issue = workspace.Findings[0];
+            workspace.SelectedIssue = issue;
+            var evidence = workspace.Evidence.Last();
+            workspace.SelectedEvidence = evidence;
+            var target = workspace.SourceTarget;
+
+            await Task.WhenAll(earlier, service.PendingRender);
+
+            workspace.SelectedIssue.Should().BeSameAs(issue);
+            workspace.SelectedEvidence.Should().BeSameAs(evidence);
+            workspace.DetailsKind.Should().Be(PlanDetailsKind.Diagnostic);
+            workspace.SourceTarget.Should().BeSameAs(target);
+            view.NodifyGraph.SelectedNode!.Identity.Should().Be(target!.Location.Operator);
+            view.RecostDataGrid.SelectedItem.Should().BeSameAs(view.NodifyGraph.SelectedNode);
+            view.PropertiesGrid.ItemsSource.Should().NotBeNull();
+        }
+    });
+
+    [Fact]
+    public void DocumentEvidenceAcrossBatches_PreservesDiagnosticContextThroughAsyncRendering() => PlanGraphAsyncInteractionTests.RunSta(async () =>
+    {
+        var (model, view, _, service, sessions) = CreateWorkspace(open: false);
+        using (sessions)
+        {
+            var input = WorkspaceSelectionTests.Input("imp10_scoped_identities.sqlplan");
+            var engine = new RuleEngine();
+            engine.RegisterRule(new NativeRule("TEST_DOCUMENT", context => RuleEvaluation.Hit(
+                new DiagnosticProposal("DOC", "全局证据", "跨语句", Core.Abstractions.IssueSeverity.Warning)
+                {
+                    SemanticCode = "DOC", Title = "全局证据", Summary = "跨语句", Scope = RuleScope.Plan,
+                    Evidence = context.Analysis.Model.Operators.Select(op =>
+                        new DiagnosticEvidence("node", op.Key.NodeId, "RelOp", op.Location)).ToArray()
+                }), RuleScope.Plan));
+            var workspace = model.PlanWorkspace;
+            workspace.Open(input.Document!, engine.AnalyzePlanDetailed(input.Document!, WorkspaceSelectionTests.Ns), [], input);
+            await service.PendingRender;
+            var issue = workspace.Findings.Single();
+            workspace.SelectedIssue = issue;
+            var evidence = workspace.Evidence.Last();
+            workspace.SelectedEvidence = evidence;
+
+            (await service.WaitForPendingRenderAsync()).Should().BeTrue();
+
+            workspace.SelectedIssue.Should().BeSameAs(issue);
+            workspace.SelectedEvidence.Should().BeSameAs(evidence);
+            workspace.DetailsKind.Should().Be(PlanDetailsKind.Diagnostic);
+            workspace.Evidence.Should().HaveCount(6);
+            workspace.SelectedBatch!.Key.Should().Be(evidence.Location.Batch);
+            workspace.SelectedStatement!.QueryPlan!.Key.Should().Be(evidence.Location.QueryPlan);
+            workspace.SourceTarget!.Location.Should().Be(evidence.Location);
+            view.NodifyGraph.SelectedNode!.Identity.Should().Be(evidence.Location.Operator);
+        }
+    });
+
+    [Fact]
+    public void GraphSelection_UpdatesFactsThroughWorkspaceServiceWithoutMovingTheViewport() => PlanGraphAsyncInteractionTests.RunSta(async () =>
+    {
+        var (model, view, _, service, sessions) = CreateWorkspace();
+        using (sessions)
+        {
+            (await service.PendingRender).Should().BeTrue();
+            var graph = view.NodifyGraph;
+            graph.Measure(new Size(900, 600)); graph.Arrange(new Rect(0, 0, 900, 600)); graph.UpdateLayout();
+            await graph.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+            var node = graph.Nodes.First();
+            graph.SelectedNode = null;
+            var editor = (Nodify.NodifyEditor)graph.FindName("Editor");
+            editor.ViewportLocation = new Point(1200, 800);
+            var location = editor.ViewportLocation;
+            double zoom = editor.ViewportZoom;
+
+            // SelectedNode is also the target of Nodify's mouse selection binding;
+            // this raises NodeSelected -> GraphNodeSelected -> the production UI service.
+            graph.SelectedNode = node;
+            await graph.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+
+            model.PlanWorkspace.DetailsKind.Should().Be(PlanDetailsKind.Operator);
+            model.PlanWorkspace.SourceTarget!.Location.Operator.Should().Be(node.Identity);
+            model.PlanWorkspace.SelectedIssue.Should().BeNull();
+            view.RecostDataGrid.SelectedItem.Should().BeSameAs(node);
+            view.PropertiesGrid.ItemsSource.Should().NotBeNull();
+            editor.ViewportLocation.Should().Be(location);
+            editor.ViewportZoom.Should().Be(zoom);
+        }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UserInputDuringCardCommit_RemainsEffectiveAfterInitialization(bool changeStatement) => PlanGraphAsyncInteractionTests.RunSta(async () =>
+    {
+        var (model, view, _, service, sessions) = CreateWorkspace(open: false);
+        using (sessions)
+        {
+            var workspace = model.PlanWorkspace;
+            var graph = view.NodifyGraph;
+            Task? userInput = null;
+            PlanNodeViewModel? selected = null;
+            graph.PropertyChanged += (_, args) =>
+            {
+                if (args.PropertyName != nameof(PlanGraphControl.AllNodes) || graph.AllNodes.Count == 0 || userInput != null) return;
+                // Queue input after the synchronous initialization guard is released,
+                // ahead of Background-priority card batches; no sleeps or timing races.
+                userInput = graph.Dispatcher.InvokeAsync(() =>
+                {
+                    service.PendingRender.IsCompleted.Should().BeFalse();
+                    if (changeStatement) workspace.SelectedStatement = workspace.Statements[1];
+                    else
+                    {
+                        selected = graph.AllNodes[0];
+                        graph.SelectedNode = null;
+                        graph.SelectedNode = selected;
+                    }
+                }, System.Windows.Threading.DispatcherPriority.Send).Task;
+            };
+            var input = WorkspaceSelectionTests.Input();
+            workspace.Open(input.Document!, WorkspaceSelectionTests.Report(input.Document!), [], input);
+            var initialRender = service.PendingRender;
+            await initialRender;
+            userInput.Should().NotBeNull();
+            await userInput!;
+            (await service.WaitForPendingRenderAsync()).Should().BeTrue();
+
+            if (changeStatement)
+            {
+                workspace.SelectedStatement.Should().BeSameAs(workspace.Statements[1]);
+                workspace.DetailsKind.Should().Be(PlanDetailsKind.Statement);
+                graph.SelectedNode.Should().BeNull();
+                graph.AllNodes.Select(node => node.RawElement).Should().Equal(workspace.Selection!.Operators);
+            }
+            else
+            {
+                workspace.DetailsKind.Should().Be(PlanDetailsKind.Operator);
+                workspace.SourceTarget!.Location.Operator.Should().Be(selected!.Identity);
+                graph.SelectedNode.Should().BeSameAs(selected);
+            }
+        }
+    });
+
     [Fact]
     public void CompletedPlan_WhenDeadlockLoadBegins_RemainsNavigable() => PlanGraphAsyncInteractionTests.RunSta(async () =>
     {
@@ -28,7 +197,8 @@ public sealed class PlanWorkspaceAsyncInteractionTests
             sessions.Begin(AnalysisDocumentKind.DeadlockXml);
             await view.NodifyGraph.NavigatePageAsync(64);
 
-            view.NodifyGraph.Nodes.Should().Equal(retainedNodes.Skip(64).Take(64));
+            view.NodifyGraph.Nodes.Should().ContainSingle().Which.Should().BeSameAs(retainedNodes[64],
+                "page navigation opens the selected connected branch, which is a leaf in this fixture");
             view.NodifyGraph.PendingPage.IsCompletedSuccessfully.Should().BeTrue();
             model.PlanWorkspace.Document.Should().BeSameAs(input.Document);
         }

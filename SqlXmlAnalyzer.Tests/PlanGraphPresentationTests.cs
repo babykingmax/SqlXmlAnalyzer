@@ -47,34 +47,39 @@ public sealed class PlanGraphPresentationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void CollapseButton_RoutedClickAndEnterToggleExactlyOnce(bool keyboard) => PlanGraphAsyncInteractionTests.RunSta(() =>
+    public void CollapseButton_RoutedClickAndEnterToggleExactlyOnce(bool keyboard) => PlanGraphAsyncInteractionTests.RunSta(async () =>
     {
         var graph = new PlanGraphControl();
         var parent = InputFieldMappingTests.RelOp("<NestedLoops><RelOp NodeId='1' PhysicalOp='Constant Scan' EstimateRows='1'/></NestedLoops>");
         parent.SetAttributeValue("NodeId", "0");
+        var document = SafeXmlHelper.ParseSafe(PlanIdentityModelTests.Wrap(
+            $"<StmtSimple StatementText='SELECT 1'><QueryPlan>{parent}</QueryPlan></StmtSimple>"));
+        parent = document.Descendants(parent.Name).First();
         var operators = parent.DescendantsAndSelf().Where(e => e.Name.LocalName == "RelOp").ToArray();
         graph.LoadFromExecutionPlan(parent.Document!, parent.Name.Namespace, operators);
         graph.Measure(new Size(900, 600)); graph.Arrange(new Rect(0, 0, 900, 600)); graph.UpdateLayout();
         var node = graph.AllNodes.Single(n => n.NodeId == "0");
-        var button = WorkspaceAccessibility.Descendants(graph).OfType<Button>()
-            .Single(b => b.Name == "CollapseNodeButton" && ReferenceEquals(b.DataContext, node));
         var presentation = new KeyboardPresentationSource { RootVisual = graph };
         void Activate()
         {
+            graph.UpdateLayout();
+            var button = WorkspaceAccessibility.Descendants(graph).OfType<Button>()
+                .Single(b => b.Name == "CollapseNodeButton" && ReferenceEquals(b.DataContext, node));
             if (keyboard)
                 button.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, presentation, Environment.TickCount, Key.Enter) { RoutedEvent = Keyboard.KeyDownEvent });
             else button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             graph.UpdateLayout();
         }
         Activate();
+        await graph.PendingPage;
         node.IsCollapsed.Should().BeTrue();
         graph.Nodes.Where(n => n.IsVisible).Should().ContainSingle().Which.Should().BeSameAs(node);
         graph.AllNodes.Single(n => n.NodeId == "1").IsVisible.Should().BeFalse();
         Activate();
+        await graph.PendingPage;
         node.IsCollapsed.Should().BeFalse();
         graph.Nodes.Should().HaveCount(2);
         graph.Nodes.Should().OnlyContain(n => n.IsVisible);
-        return Task.CompletedTask;
     });
 
     private sealed class KeyboardPresentationSource : PresentationSource

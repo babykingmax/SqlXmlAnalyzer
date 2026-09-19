@@ -248,11 +248,15 @@ public sealed class WorkspaceSelectionTests
     }
 
     [Fact]
-    public void SelectingNode_UpdatesDiagnosticDetailsToTheSameNode()
+    public void SelectingNode_ShowsFactsForTheSameNodeWithoutChoosingADiagnostic()
     {
         var input = Input("imp10_scoped_identities.sqlplan"); var vm = new PlanWorkspaceViewModel(); vm.Open(input.Document!, Report(input.Document!), []);
         vm.SelectedIssue = vm.Issues[0]; vm.NavigateOperator(vm.Selection!.Operators.Last());
-        vm.SelectedIssue!.Location.Operator.Should().Be(vm.SourceTarget!.Location.Operator);
+        vm.SelectedIssue.Should().BeNull();
+        vm.DetailsKind.Should().Be(PlanDetailsKind.Operator);
+        vm.SourceTarget!.Location.Operator.Should().Be(vm.Model!.FindOperator(vm.Selection!.Operators.Last())!.Key);
+        vm.HasDetailFacts.Should().BeTrue();
+        vm.HasDiagnosticDetails.Should().BeFalse();
     }
 
     internal static PlanGraphLoadUiActionResult LoadGraph(XDocument document, IReadOnlyList<XElement> operators) =>

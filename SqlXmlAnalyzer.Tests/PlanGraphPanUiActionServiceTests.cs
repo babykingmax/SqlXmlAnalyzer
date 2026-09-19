@@ -37,7 +37,7 @@ namespace SqlXmlAnalyzer.Tests
         }
 
         [Fact]
-        public void BeginPan_WhenOriginalSourceIsBackground_CapturesMouseAndStartsPanning()
+        public void BeginPan_WhenOriginalSourceIsBackground_ArmsWithoutCapturingMouse()
         {
             var service = new PlanGraphPanUiActionService();
             bool captured = false;
@@ -49,8 +49,9 @@ namespace SqlXmlAnalyzer.Tests
                     () => captured = true,
                     new Core.Services.PlanGraphPanState(false, new Point()));
 
-            captured.Should().BeTrue();
-            state.IsPanning.Should().BeTrue();
+            captured.Should().BeFalse();
+            state.IsPanning.Should().BeFalse();
+            state.IsPending.Should().BeTrue();
             state.LastPointerPosition.Should().Be(new Point(10, 10));
         }
 

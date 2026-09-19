@@ -12,7 +12,7 @@ namespace SqlXmlAnalyzer.Views;
 
 public partial class PlanWorkspaceView
 {
-    private bool _leftOpen = true;
+    private bool _leftOpen;
     private bool _rightOpen = true;
     private double _leftWidth = 280;
     private double _rightWidth = 320;
@@ -28,6 +28,7 @@ public partial class PlanWorkspaceView
     private SortDescription[] _operatorSort = [new("OwnCost", ListSortDirection.Descending)];
     private bool _applyingOperatorSort;
     private bool? _shortWorkspace;
+    private PlanWorkspaceLayout? _currentLayout;
     private readonly DispatcherTimer _preferencesTimer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
     public PlanWorkspacePreferencesStore PreferencesStore { get; set; } = PlanWorkspacePreferencesStore.Default;
@@ -184,47 +185,74 @@ public partial class PlanWorkspaceView
         try
         {
             UpdateHeightMode();
-            var layout = PlanWorkspaceLayoutService.Calculate(ActualWidth, _leftOpen, _rightOpen, _activePane, _leftWidth, _rightWidth);
+            double graphInset = PlanNodifyGraph.Content is Border graphBorder
+                ? graphBorder.BorderThickness.Left + graphBorder.BorderThickness.Right : 0;
+            var layout = PlanWorkspaceLayoutService.Calculate(ActualWidth,
+                _leftOpen, _rightOpen, _activePane, _leftWidth, _rightWidth,
+                WorkspaceRoot.Margin.Left + WorkspaceRoot.Margin.Right, graphInset);
+            _currentLayout = layout;
             LeftPanel.IsExpanded = layout.ShowIssues;
             RightPanel.IsExpanded = layout.ShowDetails;
             LeftPanel.Visibility = layout.ShowIssues ? Visibility.Visible : Visibility.Collapsed;
             RightPanel.Visibility = layout.ShowDetails ? Visibility.Visible : Visibility.Collapsed;
-            PlanGraphTabControl.Visibility = layout.ShowGraph ? Visibility.Visible : Visibility.Collapsed;
-            bool narrow = layout.Mode == PlanWorkspaceLayoutMode.Narrow;
-            PlanContentGrid.ColumnDefinitions[0].Width = narrow && layout.ShowIssues ? new GridLength(1, GridUnitType.Star) : new GridLength(layout.LeftWidth);
+            PlanGraphTabControl.Visibility = Visibility.Visible;
+            PlanContentGrid.ColumnDefinitions[0].Width = new GridLength(layout.LeftDockWidth);
             PlanContentGrid.ColumnDefinitions[1].Width = new GridLength(layout.LeftSplitterWidth);
-            PlanContentGrid.ColumnDefinitions[2].Width = layout.ShowGraph ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+            PlanContentGrid.ColumnDefinitions[2].Width = new GridLength(1, GridUnitType.Star);
             PlanContentGrid.ColumnDefinitions[3].Width = new GridLength(layout.RightSplitterWidth);
-            PlanContentGrid.ColumnDefinitions[4].Width = narrow && layout.ShowDetails ? new GridLength(1, GridUnitType.Star) : new GridLength(layout.RightWidth);
+            PlanContentGrid.ColumnDefinitions[4].Width = new GridLength(layout.RightDockWidth);
+            PlaceSidebar(LeftPanel, layout.IssuesOverlay, layout.LeftWidth, left: true);
+            PlaceSidebar(RightPanel, layout.DetailsOverlay, layout.RightWidth, left: false);
+            IssuesPaneButton.IsChecked = layout.ShowIssues;
+            DetailsPaneButton.IsChecked = layout.ShowDetails;
             LeftSplitter.Visibility = layout.LeftSplitterWidth > 0 ? Visibility.Visible : Visibility.Collapsed;
             RightSplitter.Visibility = layout.RightSplitterWidth > 0 ? Visibility.Visible : Visibility.Collapsed;
+            AuxiliaryPanel.Visibility = _shortWorkspace == true && !AuxiliaryPanel.IsExpanded ? Visibility.Collapsed : Visibility.Visible;
             AuxiliaryContent.Height = PlanWorkspaceLayoutService.AuxiliaryHeight(_auxiliaryHeight, ActualHeight);
         }
         finally { _applyingLayout = false; }
     }
 
+    private static void PlaceSidebar(FrameworkElement sidebar, bool overlay, double width, bool left)
+    {
+        Grid.SetColumn(sidebar, overlay ? 0 : left ? 0 : 4);
+        Grid.SetColumnSpan(sidebar, overlay ? 5 : 1);
+        Panel.SetZIndex(sidebar, overlay ? 10 : 0);
+        sidebar.HorizontalAlignment = overlay ? left ? HorizontalAlignment.Left : HorizontalAlignment.Right : HorizontalAlignment.Stretch;
+        sidebar.Width = overlay ? width : double.NaN;
+    }
+
     private void UpdateHeightMode()
     {
-        bool shortWorkspace = ActualHeight > 0 && ActualHeight < 420;
+        // The expanded header plus graph chrome exceeds 35% around 440–520 DIP.
+        // Use the compact workspace before that range, based on the production editor measurement.
+        bool shortWorkspace = ActualHeight > 0 && ActualHeight < 560;
         if (_shortWorkspace == shortWorkspace) return;
         _shortWorkspace = shortWorkspace;
         WorkspaceRoot.Margin = new Thickness(shortWorkspace ? 2 : 4);
         WorkspaceHeader.Padding = shortWorkspace ? new Thickness(2, 0, 2, 2) : new Thickness(4, 2, 4, 6);
-        HeaderPrimaryRow.Height = HeaderSecondaryRow.Height = new GridLength(shortWorkspace ? 24 : 32);
+        HeaderPrimaryRow.Height = new GridLength(shortWorkspace ? 28 : 32);
+        HeaderSecondaryRow.Height = new GridLength(shortWorkspace ? 0 : 32);
+        Grid.SetColumnSpan(HeaderContext, shortWorkspace ? 1 : 2);
+        Grid.SetRow(HeaderActions, shortWorkspace ? 0 : 1);
+        HeaderAnalysisSummary.Visibility = shortWorkspace ? Visibility.Collapsed : Visibility.Visible;
+        HeaderFileSummary.Visibility = shortWorkspace ? Visibility.Collapsed : Visibility.Visible;
+        HeaderFileColumn.Width = shortWorkspace ? new GridLength(0) : new GridLength(1, GridUnitType.Star);
+        HeaderFileColumn.MinWidth = shortWorkspace ? 0 : 60;
+        HeaderBatchLabel.Visibility = HeaderStatementLabel.Visibility = shortWorkspace ? Visibility.Collapsed : Visibility.Visible;
         PlanContentGrid.Margin = shortWorkspace ? new Thickness(0, 2, 0, 2) : new Thickness(0, 6, 0, 4);
         BatchSelector.MinHeight = StatementSelector.MinHeight = 0;
         BatchSelector.Height = StatementSelector.Height = shortWorkspace ? 22 : double.NaN;
-        HotspotsPaneButton.Visibility = shortWorkspace ? Visibility.Visible : Visibility.Collapsed;
         GraphPaneButton.Content = shortWorkspace ? "图" : "计划图";
-        foreach (Button button in HeaderActions.Children.OfType<Button>())
+        HotspotsPaneButton.Content = shortWorkspace ? "热点" : "热点算子";
+        foreach (ButtonBase button in HeaderActions.Children.OfType<ButtonBase>())
         {
             button.MinHeight = 0;
             button.Height = shortWorkspace ? 22 : 28;
             button.Padding = shortWorkspace ? new Thickness(6, 0, 6, 0) : new Thickness(9, 2, 9, 2);
             button.FontWeight = FontWeights.Normal;
         }
-        if (shortWorkspace) PlanGraphTabControl.SetResourceReference(Control.TemplateProperty, "GraphContentOnlyTemplate");
-        else PlanGraphTabControl.ClearValue(Control.TemplateProperty);
+        // One permanent content host avoids unload/load and viewport resets on height changes.
     }
 
     private void ShowDetails()
@@ -236,7 +264,11 @@ public partial class PlanWorkspaceView
         QueueSavePreferences();
     }
 
-    private void ShowGraph_Click(object sender, RoutedEventArgs e) => FocusGraph();
+    private void ShowGraph_Click(object sender, RoutedEventArgs e)
+    {
+        ShowGraph();
+        Services.WorkspaceAccessibility.Focus(PlanNodifyGraph);
+    }
     private void ShowHotspots_Click(object sender, RoutedEventArgs e)
     {
         _activePane = PlanWorkspacePane.Graph;
@@ -263,11 +295,28 @@ public partial class PlanWorkspaceView
     }
     private void LayoutMenu_Click(object sender, RoutedEventArgs e)
     {
-        var reset = new MenuItem { Header = "恢复默认布局与显示列" };
-        reset.Click += (_, _) => { ApplyPreferences(new()); QueueSavePreferences(); };
         var menu = new ContextMenu { PlacementTarget = (UIElement)sender, Placement = PlacementMode.Bottom };
+        var materials = new MenuItem { Header = "SQL、统计与证据" };
+        foreach (var (label, section) in new[] { ("当前 SQL", "sql"), ("原始 XML", "xml"),
+            ("参数与统计", "statistics"), ("改写提案", "rewrite"), ("来源与分析详情", "evidence") })
+        {
+            var item = new MenuItem { Header = label };
+            item.Click += (_, _) => OpenAuxiliary(section);
+            materials.Items.Add(item);
+        }
+        menu.Items.Add(materials);
+        menu.Items.Add(new Separator());
+        var reset = new MenuItem { Header = "恢复默认布局与显示列" };
+        reset.Click += (_, _) => ResetWorkspaceLayout();
         menu.Items.Add(reset);
         menu.IsOpen = true;
+    }
+
+    public void ResetWorkspaceLayout()
+    {
+        // Panel/column reset is distinct from the graph's metric and arrangement controls.
+        ApplyPreferences(new() { Graph = PlanNodifyGraph.CapturePreferences() });
+        QueueSavePreferences();
     }
     private void OperatorColumns_Click(object sender, RoutedEventArgs e)
     {
@@ -291,7 +340,10 @@ public partial class PlanWorkspaceView
     }
     private void PlanGraphTabControl_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (ReferenceEquals(e.OriginalSource, PlanGraphTabControl)) QueueSavePreferences();
+        if (!ReferenceEquals(e.OriginalSource, PlanGraphTabControl)) return;
+        if (GraphPaneButton != null && GraphTab != null) GraphPaneButton.IsEnabled = !GraphTab.IsSelected;
+        if (HotspotsPaneButton != null && OperatorsTab != null) HotspotsPaneButton.IsEnabled = !OperatorsTab.IsSelected;
+        QueueSavePreferences();
     }
     private void AuxiliaryPanel_Changed(object sender, RoutedEventArgs e)
     {

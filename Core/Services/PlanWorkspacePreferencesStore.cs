@@ -8,10 +8,10 @@ public sealed record PlanGridColumnPreference(string Key, double Width, int Disp
 /// <summary>Presentation preferences only; never contains a plan, SQL, object names or file paths.</summary>
 public sealed record PlanWorkspacePreferences
 {
-    public int Version { get; init; } = 1;
+    public int Version { get; init; } = 2;
     public double LeftWidth { get; init; } = 280;
     public double RightWidth { get; init; } = 320;
-    public bool LeftOpen { get; init; } = true;
+    public bool LeftOpen { get; init; }
     public bool RightOpen { get; init; } = true;
     public bool AuxiliaryOpen { get; init; }
     public double AuxiliaryHeight { get; init; } = 220;
@@ -40,7 +40,13 @@ public sealed class PlanWorkspacePreferencesStore
             {
                 using var stream = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 if (stream.Length > MaximumBytes) return new();
-                return Normalize(JsonSerializer.Deserialize<PlanWorkspacePreferences>(stream, JsonOptions));
+                var stored = JsonSerializer.Deserialize<PlanWorkspacePreferences>(stream, JsonOptions);
+                var preferences = Normalize(stored);
+                // Persist the one-time layout migration before another session can restore V1.
+                // The read handle must be closed before the atomic replacement on Windows.
+                stream.Dispose();
+                if (stored?.Version == 1) Save(preferences);
+                return preferences;
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -84,7 +90,8 @@ public sealed class PlanWorkspacePreferencesStore
 
     public static PlanWorkspacePreferences Normalize(PlanWorkspacePreferences? preferences)
     {
-        if (preferences == null || preferences.Version != 1) return new();
+        if (preferences == null || preferences.Version is not (1 or 2)) return new();
+        bool migrate = preferences.Version == 1;
         static double Bound(double value, double min, double max, double fallback) =>
             double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
         var columns = (preferences.Columns ?? Array.Empty<PlanGridColumnPreference>())
@@ -94,11 +101,15 @@ public sealed class PlanWorkspacePreferencesStore
             .ToArray();
         return preferences with
         {
+            Version = 2,
+            LeftOpen = !migrate && preferences.LeftOpen,
+            RightOpen = migrate || preferences.RightOpen,
+            AuxiliaryOpen = !migrate && preferences.AuxiliaryOpen,
             LeftWidth = Bound(preferences.LeftWidth, 220, 480, 280),
             RightWidth = Bound(preferences.RightWidth, 260, 520, 320),
             AuxiliaryHeight = Bound(preferences.AuxiliaryHeight, 120, 600, 220),
-            ActiveView = preferences.ActiveView == "operators" ? "operators" : "graph",
-            CompactPane = preferences.CompactPane is "issues" or "details" ? preferences.CompactPane : "graph",
+            ActiveView = !migrate && preferences.ActiveView == "operators" ? "operators" : "graph",
+            CompactPane = !migrate && preferences.CompactPane is "issues" or "details" ? preferences.CompactPane : "graph",
             Columns = columns,
             Graph = preferences.Graph ?? new()
         };

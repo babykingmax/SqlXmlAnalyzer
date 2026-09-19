@@ -1,11 +1,14 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 using Nodify;
 
 namespace SqlXmlAnalyzer;
 
-/// <summary>Allows a bounded plan page to fit in small desktop viewports.</summary>
+/// <summary>Execution-plan viewport with local, mouse-anchored gestures.</summary>
 public sealed class PlanGraphEditor : NodifyEditor
 {
     internal event EventHandler? UserViewportChanged;
@@ -70,17 +73,54 @@ public sealed class PlanGraphEditor : NodifyEditor
 
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
-        double previousZoom = ViewportZoom;
-        Point previousLocation = ViewportLocation;
-        bool zoomRequested = !e.Handled && e.Delta != 0 && !DisableZooming
-            && EditorGestures.Mappings.Editor.ZoomModifierKey == Keyboard.Modifiers;
-        base.OnMouseWheel(e);
-        if (ViewportZoom >= Services.PlanGraphViewportUiActionService.DefaultMinimumZoom)
-            MinViewportZoom = Services.PlanGraphViewportUiActionService.DefaultMinimumZoom;
-        // A valid wheel gesture is still the latest intention at a zoom
-        // limit; a pending fit must not silently undo that requested limit.
-        if (zoomRequested || ViewportZoom != previousZoom || ViewportLocation != previousLocation)
-            UserViewportChanged?.Invoke(this, EventArgs.Empty);
+        if (e.Handled || IsNestedScrollControl(e.OriginalSource)) return;
+        // Do not call Nodify's default wheel handler: its mapping is global
+        // and shared with deadlock and comparison workspaces.
+        e.Handled = HandleGraphWheel(e.Delta, Keyboard.Modifiers, e.GetPosition(this));
+    }
+
+    internal bool HandleGraphWheel(int delta, ModifierKeys modifiers, Point pointer)
+    {
+        if (delta == 0) return false;
+        if (modifiers == ModifierKeys.Control)
+        {
+            if (DisableZooming) return false;
+            double zoom = Math.Clamp(ViewportZoom * Math.Pow(1.2, delta / 120.0), MinViewportZoom, MaxViewportZoom);
+            Point anchor = new(ViewportLocation.X + pointer.X / ViewportZoom, ViewportLocation.Y + pointer.Y / ViewportZoom);
+            Point location = new(anchor.X - pointer.X / zoom, anchor.Y - pointer.Y / zoom);
+            SetViewport(zoom, Services.PlanGraphViewportUiActionService.ViewportCenter(location,
+                new Size(ActualWidth, ActualHeight), zoom));
+        }
+        else if (modifiers is ModifierKeys.None or ModifierKeys.Shift)
+        {
+            if (DisablePanning) return false;
+            double distance = -delta / 120.0 * 48 / ViewportZoom;
+            Point location = modifiers == ModifierKeys.Shift
+                ? new Point(ViewportLocation.X + distance, ViewportLocation.Y)
+                : new Point(ViewportLocation.X, ViewportLocation.Y + distance);
+            SetViewport(ViewportZoom, Services.PlanGraphViewportUiActionService.ViewportCenter(location,
+                new Size(ActualWidth, ActualHeight), ViewportZoom));
+        }
+        else return false;
+        // Even at a zoom limit this explicit gesture supersedes a queued fit.
+        UserViewportChanged?.Invoke(this, EventArgs.Empty);
+        return true;
+    }
+
+    internal bool IsNestedScrollControl(object? originalSource)
+    {
+        DependencyObject? current = originalSource as DependencyObject;
+        while (current != null && !ReferenceEquals(current, this))
+        {
+            if (current is ComboBox or TextBoxBase or ScrollBar or ListBox or DataGrid or ScrollViewer) return true;
+            current = current switch
+            {
+                FrameworkContentElement content => content.Parent,
+                Visual visual => VisualTreeHelper.GetParent(visual) ?? LogicalTreeHelper.GetParent(visual),
+                _ => LogicalTreeHelper.GetParent(current)
+            };
+        }
+        return false;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)

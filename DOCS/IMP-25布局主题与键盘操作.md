@@ -1,5 +1,7 @@
 # IMP-25：布局、主题与键盘操作
 
+2026-09-11 后续说明：执行计划工作区的布局、抽屉、图内手势和选择职责以[PW-01～PW-05 规格](plan-workspace-readable-first.md)为准，当前自动验证见[验证记录](verification/plan-workspace-redesign/readable-first-validation.json)。下文为 IMP-25 的历史行为；死锁与 A/B 工作区未随本轮整体改版，真实设备验收继续单独保留。
+
 2026-09-10。已实现主工作区布局、语义主题和键盘命令；自动化结果见[验证记录](verification/IMP-25/README.md)。真实显示器 DPI、实体键盘和屏幕阅读器的人工验收仍单独保留，不能由离屏窗口截图代替。
 
 审查后的三项缺陷修复见[修复与加固说明](IMP-25审查修复与加固说明.md)：恢复/拖动侧栏后的滚动范围同步、F6 跳过不可用目标、节点详情自动展开和 Escape 返回。后续验证以 [IMP-25-hardening](verification/IMP-25-hardening/README.md) 为准。

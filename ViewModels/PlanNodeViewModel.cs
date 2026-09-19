@@ -7,6 +7,39 @@ namespace SqlXmlAnalyzer
 {
     public class PlanNodeViewModel : INotifyPropertyChanged
     {
+        private bool _compactNode;
+        public bool CompactNode
+        {
+            get => _compactNode;
+            set
+            {
+                if (_compactNode == value) return;
+                _compactNode = value;
+                OnPropertyChanged(nameof(CompactNode)); OnPropertyChanged(nameof(CardWidth)); OnPropertyChanged(nameof(CardHeight));
+                OnPropertyChanged(nameof(DisplayHeight)); OnPropertyChanged(nameof(StandardCardVisibility)); OnPropertyChanged(nameof(CompactCardVisibility));
+            }
+        }
+        public double CardWidth => (CompactNode ? Core.Services.PlanGraphNodeMetrics.Compact : Core.Services.PlanGraphNodeMetrics.Standard).Width;
+        public double CardHeight => (CompactNode ? Core.Services.PlanGraphNodeMetrics.Compact : Core.Services.PlanGraphNodeMetrics.Standard).Height;
+        public double DisplayHeight => CardHeight + (HiddenInputNodes > 0 ? Core.Services.PlanGraphNodeMetrics.BoundaryHeight : 0);
+        public Visibility StandardCardVisibility => CompactNode ? Visibility.Collapsed : Visibility.Visible;
+        public Visibility CompactCardVisibility => CompactNode ? Visibility.Visible : Visibility.Collapsed;
+        public string CompactObjectDisplay => NodeObjectDisplay is not ("" or "—") ? NodeObjectDisplay
+            : LogicalOp != PhysicalOp ? LogicalOp : "";
+        private int _hiddenInputNodes;
+        public int HiddenInputNodes
+        {
+            get => _hiddenInputNodes;
+            set
+            {
+                if (_hiddenInputNodes == value) return;
+                _hiddenInputNodes = value;
+                OnPropertyChanged(nameof(HiddenInputNodes)); OnPropertyChanged(nameof(BoundaryLabel));
+                OnPropertyChanged(nameof(BoundaryVisibility)); OnPropertyChanged(nameof(DisplayHeight));
+            }
+        }
+        public string BoundaryLabel => $"另有 {HiddenInputNodes} 个节点 ›";
+        public Visibility BoundaryVisibility => HiddenInputNodes > 0 ? Visibility.Visible : Visibility.Collapsed;
         private DiagramViewMode _viewMode = DiagramViewMode.CostPercent;
         public DiagramViewMode ViewMode
         {
@@ -63,6 +96,8 @@ namespace SqlXmlAnalyzer
         public Core.Models.PlanOperatorKey? Identity { get; set; }
         public Core.Models.PlanOperatorFacts? Facts { get; set; }
         public Core.Rules.PlanDiagnosticReport? Diagnostics { get; set; }
+        public Core.Services.OperatorDiagnosticPresentation? OperatorDiagnostics { get; set; }
+        public string OperatorNotices { get; set; } = "";
         public Core.Models.PlanLocation? SourceLocation { get; set; }
         public System.Collections.Generic.IReadOnlyList<Core.Models.SqlObjectReference> ObjectReferences { get; set; } = System.Array.Empty<Core.Models.SqlObjectReference>();
         public string SelectionKey => Identity?.ToString() ?? NodeId;
@@ -303,7 +338,9 @@ namespace SqlXmlAnalyzer
 
         public bool HasComparableRows => Facts == null ? HasActualRows && double.IsFinite(ActualRowsNum) && double.IsFinite(EstRowsNum) && EstRowsNum >= 0 : Facts.EstimatedRows.IsAvailable && Facts.RowsPerExecution.IsAvailable;
         private double ComparableRows => Facts == null ? ActualRowsNum : (double)(Facts.RowsPerExecution.Value ?? 0);
-        public double? ComparableActualRows => HasComparableRows ? ComparableRows : null;
+        public double? ComparableActualRows => Facts == null
+            ? HasActualRows && double.IsFinite(ActualRowsNum) ? ActualRowsNum : null
+            : Facts.RowsPerExecution.IsAvailable ? ComparableRows : null;
 
         public string ObjectDisplay => !string.IsNullOrWhiteSpace(TableName)
             ? TableName + (string.IsNullOrWhiteSpace(IndexName) ? "" : " · " + IndexName)
@@ -323,8 +360,8 @@ namespace SqlXmlAnalyzer
         }
         public string EstimatedRowsDisplay => Facts != null && !Facts.EstimatedRows.IsAvailable ? "N/A"
             : FormatComparisonRows(EstRowsNum);
-        public string ComparableActualRowsDisplay => HasComparableRows
-            ? FormatComparisonRows(ComparableRows) : "N/A";
+        public string ComparableActualRowsDisplay => ComparableActualRows is { } rows
+            ? FormatComparisonRows(rows) : "N/A";
         public double? RowEstimateRatio => !HasComparableRows || EstRowsNum <= 0 ? null : ComparableRows / EstRowsNum;
         public string RowEstimateRatioDisplay => !HasComparableRows ? "N/A"
             : EstRowsNum == 0 ? (ComparableRows == 0 ? "均为 0" : "估算为 0")
@@ -347,12 +384,14 @@ namespace SqlXmlAnalyzer
                 _ => $"{PrimaryDisplayValue}。自身估算成本 ÷ 当前计划中最大的估算子树成本，不是实测耗时。"
             }
         };
-        public int DiagnosticCount => Diagnostics?.Diagnostics.Count ?? 0;
+        private IReadOnlyList<Core.Rules.PlanDiagnostic> OwnedDiagnostics => OperatorDiagnostics?.OwnedFindings
+            ?? (Diagnostics?.Diagnostics.Where(d => d.Scope == Core.Rules.RuleScope.Operator && d.Location.Operator != null
+                && d.Location.Operator == Identity).ToArray() ?? []);
+        public int DiagnosticCount => OwnedDiagnostics.Count;
         public string DiagnosticSummary => DiagnosticCount == 0 ? "无命中问题" : $"{DiagnosticCount} 个问题";
         public string DiagnosticBadgeText => $"{DiagnosticSeverity} {DiagnosticCount}";
-        public string DiagnosticStatusSummary => Diagnostics == null ? FirstSummaryLine(DiagnosticStatusText)
-            : Core.Rules.DiagnosticTextFormatter.Summary(Diagnostics);
-        public string TopDiagnosticSummary => Diagnostics?.Diagnostics.OrderByDescending(d => d.Severity).FirstOrDefault() is { } diagnostic
+        public string DiagnosticStatusSummary => OperatorDiagnostics?.StatusSummary ?? FirstSummaryLine(DiagnosticStatusText);
+        public string TopDiagnosticSummary => OwnedDiagnostics.OrderByDescending(d => d.Severity).FirstOrDefault() is { } diagnostic
             ? FirstSummaryLine($"{diagnostic.Title}：{diagnostic.Summary}")
             : FirstSummaryLine(Warnings);
         private static string FirstSummaryLine(string text)
@@ -362,8 +401,8 @@ namespace SqlXmlAnalyzer
             return line.Length > 180 ? line[..177] + "…" : line;
         }
         public string DiagnosticBadgeVisibility => DiagnosticCount > 0 ? "Visible" : "Collapsed";
-        public string DiagnosticSeverity => Diagnostics?.Diagnostics.Any(d => d.Severity.ToString() == "Critical") == true ? "严重"
-            : Diagnostics?.Diagnostics.Any(d => d.Severity.ToString() == "Warning") == true ? "警告" : "提示";
+        public string DiagnosticSeverity => OwnedDiagnostics.Any(d => d.Severity.ToString() == "Critical") ? "严重"
+            : OwnedDiagnostics.Any(d => d.Severity.ToString() == "Warning") ? "警告" : "提示";
         public double? ReadAmplification => Facts?.RowsRead.IsAvailable == true && Facts.OutputRows.IsAvailable && Facts.OutputRows.Value > 0
             ? (double)(Facts.RowsRead.Value!.Value / Facts.OutputRows.Value!.Value) : null;
         public string ReadAmplificationDisplay => ReadAmplification is { } value ? $"{value:0.##}×" : "N/A";

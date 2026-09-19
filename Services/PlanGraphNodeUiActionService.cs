@@ -82,6 +82,16 @@ namespace SqlXmlAnalyzer.Services
                 Location = new Point(50, 50)
             };
 
+            vm.OperatorDiagnostics = Core.Services.PlanDiagnosticPresentationIndex.For(report ?? node.Diagnostics!).ForOperator(node.Identity);
+            vm.OperatorNotices = node.OperatorNotices;
+            vm.Warnings = string.Join(Environment.NewLine, new[] { node.OperatorNotices,
+                string.Join(Environment.NewLine, vm.OperatorDiagnostics.OwnedFindings.Select(Core.Rules.DiagnosticTextFormatter.FormatDiagnostic)) }
+                .Where(text => !string.IsNullOrWhiteSpace(text)));
+            vm.NodeSeverity = vm.OperatorDiagnostics.HighestSeverity?.ToString() ?? (node.OperatorNotices.Length > 0 ? "Warning" : "Info");
+            if (vm.NodeSeverity == "Info" && node.OperatorNotices.Length > 0) vm.NodeSeverity = "Warning";
+            vm.DiagnosticStatusText = vm.OperatorDiagnostics.OwnedCheckRuns.Count == 0 ? "" : vm.OperatorDiagnostics.StatusSummary
+                + Environment.NewLine + string.Join(Environment.NewLine, vm.OperatorDiagnostics.OwnedCheckRuns.Select(Core.Rules.DiagnosticTextFormatter.FormatRun));
+
             var iconInfo = PhysicalOpToIconMapper.Map(node.PhysicalOp);
             vm.IconGeometry = iconInfo.Geometry;
             vm.IconBrush = iconInfo.Brush;

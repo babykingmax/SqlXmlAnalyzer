@@ -86,6 +86,7 @@ public partial class PlanWorkspaceView : UserControl
     }
     public void ShowGraph()
     {
+        if (_currentLayout?.IssuesOverlay == true) _leftOpen = false;
         _activePane = PlanWorkspacePane.Graph;
         GraphTab.IsSelected = true;
         UpdateLayoutMode();
@@ -103,7 +104,7 @@ public partial class PlanWorkspaceView : UserControl
     }
     public void MoveWorkspaceFocus(bool reverse)
     {
-        FrameworkElement[] groups = [StatementSelector, PlanNodifyGraph, DiagnosticIssuesGrid, DiagnosticEvidenceSelector];
+        FrameworkElement[] groups = [StatementSelector, PlanNodifyGraph, DiagnosticIssuesGrid, RightPanel];
         int current = Array.FindIndex(groups, element => element.IsKeyboardFocusWithin);
         int next = WorkspaceInteractionService.MoveSelection(groups.Length, current, reverse ? -1 : 1);
         if (next == 1) FocusGraph();
@@ -111,7 +112,7 @@ public partial class PlanWorkspaceView : UserControl
         else if (next == 3)
         {
             ShowDetails();
-            Services.WorkspaceAccessibility.Focus(DiagnosticEvidenceSelector);
+            Services.WorkspaceAccessibility.Focus(DiagnosticEvidenceSelector.IsVisible ? DiagnosticEvidenceSelector : StructuredDetailsScroll);
         }
         else FocusStatement();
     }
@@ -129,10 +130,18 @@ public partial class PlanWorkspaceView : UserControl
         }
         else if (_detailsOriginNode != null && RightPanel.IsKeyboardFocusWithin)
         {
-            if (PlanNodifyGraph.AllNodes.Contains(_detailsOriginNode)) PlanNodifyGraph.SelectKeyboardNode(_detailsOriginNode);
             ShowGraph();
             Services.WorkspaceAccessibility.Focus(PlanNodifyGraph);
             _detailsOriginNode = null;
+            e.Handled = true;
+        }
+        else if (_currentLayout is { } layout && (layout.IssuesOverlay || layout.DetailsOverlay))
+        {
+            if (layout.IssuesOverlay) _leftOpen = false;
+            _activePane = PlanWorkspacePane.Graph;
+            UpdateLayoutMode();
+            QueueSavePreferences();
+            Services.WorkspaceAccessibility.Focus(PlanNodifyGraph);
             e.Handled = true;
         }
     }
@@ -164,7 +173,8 @@ public partial class PlanWorkspaceView : UserControl
         // wrapper while an evidence target is active; that is not a new diagnostic choice.
         bool sameDiagnostic = current?.Diagnostic is { } selected && issue.Diagnostic is { } candidate
             && selected.DiagnosticId == candidate.DiagnosticId && current.Location == issue.Location;
-        if (!sameDiagnostic && !Equals(current, issue)) model.PlanWorkspace.SelectedIssue = issue;
+        if (sameDiagnostic || Equals(current, issue)) return;
+        model.PlanWorkspace.SelectedIssue = issue;
         // Programmatic selection synchronization must not replace a narrow graph with details.
         if (sender is UIElement element && (element.IsKeyboardFocusWithin || element.IsMouseOver))
         {

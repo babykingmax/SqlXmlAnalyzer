@@ -346,8 +346,9 @@ namespace SqlXmlAnalyzer.Services
                 try
                 {
                     var choice = _viewModel.PlanWorkspace.Selection?.Choice;
-                    var source = choice?.QueryPlan == null ? null : _viewModel.PlanWorkspace.Model!.GetQueryPlanSource(choice.QueryPlan.Key);
-                    _planStatisticsUiActionService.LoadFromPlan(source == null ? new XDocument() : new XDocument(new XElement(source)), _showplanNamespace);
+                    if (choice != null && _viewModel.PlanWorkspace.Model is { } model)
+                        _planStatisticsUiActionService.LoadFromSelection(model, choice);
+                    else _planStatisticsUiActionService.LoadFromPlan(new XDocument(), _showplanNamespace);
                 }
                 catch (Exception ex)
                 {

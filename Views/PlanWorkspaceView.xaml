@@ -36,6 +36,37 @@
                 <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/>
                 <Setter Property="Margin" Value="0,14,0,5"/>
             </Style>
+            <Style x:Key="WorkspacePaneToggle" TargetType="ToggleButton">
+                <Setter Property="MinWidth" Value="52"/><Setter Property="MinHeight" Value="0"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="PaneToggleSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+                        <ContentPresenter x:Name="PaneToggleContent" ContentSource="Content" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="PaneToggleSurface" Property="Background" Value="{DynamicResource SelectionBrush}"/><Setter TargetName="PaneToggleSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="PaneToggleSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="PaneToggleSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="PaneToggleSurface" Property="BorderThickness" Value="2"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="PaneToggleSurface" Property="Opacity" Value="0.55"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value></Setter>
+            </Style>
+            <Style x:Key="WorkspaceViewButton" TargetType="Button">
+                <Setter Property="MinHeight" Value="0"/><Setter Property="FontWeight" Value="Normal"/>
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/><Setter Property="Background" Value="{DynamicResource SurfaceBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="1"/>
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True"/>
+                <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+                    <Border x:Name="ViewButtonSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="4" SnapsToDevicePixels="True">
+                        <ContentPresenter x:Name="ViewButtonContent" ContentSource="Content" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="ViewButtonSurface" Property="Background" Value="{DynamicResource AccentBrush}"/><Setter TargetName="ViewButtonSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/></Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="ViewButtonSurface" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/><Setter TargetName="ViewButtonSurface" Property="BorderThickness" Value="2"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate></Setter.Value></Setter>
+            </Style>
             <Style x:Key="CheckFailureStatusText" TargetType="TextBlock">
                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                 <Style.Triggers><DataTrigger Binding="{Binding PlanWorkspace.HasFailedChecks, Mode=OneWay}" Value="True"><Setter Property="Foreground" Value="{DynamicResource WarningBrush}"/><Setter Property="FontWeight" Value="SemiBold"/></DataTrigger></Style.Triggers>
@@ -78,29 +109,29 @@
             <Grid>
                 <Grid.RowDefinitions><RowDefinition x:Name="HeaderPrimaryRow" Height="32"/><RowDefinition x:Name="HeaderSecondaryRow" Height="32"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <Grid Grid.Row="0" Grid.ColumnSpan="2">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="60"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="65"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="2*" MinWidth="120"/></Grid.ColumnDefinitions>
-                    <TextBlock Text="{Binding PlanWorkspace.FileSummary, Mode=OneWay}" ToolTip="{Binding PlanWorkspace.Context, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                    <TextBlock Grid.Column="1" Text="批次" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                <Grid x:Name="HeaderContext" Grid.Row="0" Grid.ColumnSpan="2" Margin="0,0,6,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition x:Name="HeaderFileColumn" Width="*" MinWidth="60"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="65"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+                    <TextBlock x:Name="HeaderFileSummary" Text="{Binding PlanWorkspace.FileSummary, Mode=OneWay}" ToolTip="{Binding PlanWorkspace.Context, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock x:Name="HeaderBatchLabel" Grid.Column="1" Text="批次" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <ComboBox Grid.Column="2" x:Name="BatchSelector" AutomationProperties.Name="批次" ItemsSource="{Binding PlanWorkspace.Batches, Mode=OneWay}" SelectedItem="{Binding PlanWorkspace.SelectedBatch, Mode=TwoWay}" DisplayMemberPath="Key.BatchOrdinal"/>
-                    <TextBlock Grid.Column="3" Text="语句" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <TextBlock x:Name="HeaderStatementLabel" Grid.Column="3" Text="语句" VerticalAlignment="Center" Margin="12,0,6,0"/>
                     <ComboBox Grid.Column="4" x:Name="StatementSelector" AutomationProperties.Name="语句与计划范围" ItemsSource="{Binding PlanWorkspace.Statements, Mode=OneWay}" SelectedItem="{Binding PlanWorkspace.SelectedStatement, Mode=TwoWay}" DisplayMemberPath="DisplayName" ToolTip="{Binding PlanWorkspace.SelectedStatement.DisplayName, Mode=OneWay}"/>
                 </Grid>
-                <TextBlock Grid.Row="1" Text="{Binding PlanWorkspace.AnalysisSummary, Mode=OneWay}" Style="{StaticResource CheckFailureStatusText}" ToolTip="{Binding PlanWorkspace.ConfigurationStatus, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBlock x:Name="HeaderAnalysisSummary" Grid.Row="1" Text="{Binding PlanWorkspace.AnalysisSummary, Mode=OneWay}" Style="{StaticResource CheckFailureStatusText}" ToolTip="{Binding PlanWorkspace.ConfigurationStatus, Mode=OneWay}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,8,0"/>
                 <StackPanel x:Name="HeaderActions" Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
                     <Button Content="重新分析" AutomationProperties.Name="按当前规则配置重新分析" Command="{x:Static workspace:WorkspaceCommands.ReanalyzePlan}"
                             Visibility="{Binding PlanWorkspace.NeedsConfigurationReanalysis, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" Padding="9,2" Margin="0,0,8,0"/>
-                    <Button x:Name="GraphPaneButton" Content="计划图" Click="ShowGraph_Click" Padding="9,2" Margin="0" ToolTip="返回计划图"/>
-                    <Button x:Name="HotspotsPaneButton" Content="热点" Click="ShowHotspots_Click" Padding="9,2" Margin="4,0,0,0" Visibility="Collapsed" ToolTip="打开热点算子表"/>
-                    <Button x:Name="IssuesPaneButton" Content="问题" Click="ToggleIssues_Click" Padding="9,2" Margin="4,0,0,0" ToolTip="打开或收起问题侧栏"/>
-                    <Button x:Name="DetailsPaneButton" Content="详情" Click="ToggleDetails_Click" Padding="9,2" Margin="4,0,0,0" ToolTip="打开或收起详情侧栏"/>
-                    <Button Content="布局" Click="LayoutMenu_Click" Padding="9,2" Margin="4,0,0,0" ToolTip="恢复默认布局"/>
+                    <Button x:Name="GraphPaneButton" Style="{StaticResource WorkspaceViewButton}" Content="计划图" Click="ShowGraph_Click" Padding="9,2" Margin="0" IsEnabled="False" ToolTip="计划图视图"/>
+                    <Button x:Name="HotspotsPaneButton" Style="{StaticResource WorkspaceViewButton}" Content="热点算子" Click="ShowHotspots_Click" Padding="9,2" Margin="4,0,0,0" ToolTip="热点算子视图"/>
+                    <ToggleButton x:Name="IssuesPaneButton" Style="{StaticResource WorkspacePaneToggle}" Click="ToggleIssues_Click" Padding="9,2" Margin="4,0,0,0" ToolTip="{Binding PlanWorkspace.AnalysisSummary, Mode=OneWay}" AutomationProperties.Name="展开或收起问题与检查"><StackPanel Orientation="Horizontal"><TextBlock Text="问题"/><TextBlock Text="{Binding PlanWorkspace.Findings.Count, Mode=OneWay}" Margin="4,0,0,0"/><TextBlock Text=" !" Foreground="{DynamicResource WarningBrush}" Visibility="{Binding PlanWorkspace.HasFailedChecks, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" ToolTip="部分分析检查失败，可在检查状态查看原因"/></StackPanel></ToggleButton>
+                    <ToggleButton x:Name="DetailsPaneButton" Style="{StaticResource WorkspacePaneToggle}" Content="详情" Click="ToggleDetails_Click" Padding="9,2" Margin="4,0,0,0" ToolTip="展开或收起详情" AutomationProperties.Name="展开或收起详情"/>
+                    <Button Content="设置" Click="LayoutMenu_Click" Padding="9,2" Margin="4,0,0,0" ToolTip="工作区设置"/>
                 </StackPanel>
             </Grid>
         </Border>
         <Grid Grid.Row="1" x:Name="PlanContentGrid" Margin="0,6,0,4">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="4"/><ColumnDefinition Width="*"/><ColumnDefinition Width="4"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
-            <Expander x:Name="LeftPanel" Grid.Column="0" Style="{StaticResource WorkspacePane}" IsExpanded="True" AutomationProperties.Name="问题与检查侧栏" Expanded="LeftPanel_Expanded" Collapsed="LeftPanel_Collapsed">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="0"/><ColumnDefinition Width="0"/><ColumnDefinition Width="*"/><ColumnDefinition Width="4"/><ColumnDefinition Width="320"/></Grid.ColumnDefinitions>
+            <Expander x:Name="LeftPanel" Grid.Column="0" Style="{StaticResource WorkspacePane}" IsExpanded="False" AutomationProperties.Name="问题与检查侧栏" Expanded="LeftPanel_Expanded" Collapsed="LeftPanel_Collapsed">
                 <TabControl x:Name="IssuesTabs">
                     <TabItem x:Name="FindingsTab" Header="问题">
                         <Grid Margin="6">
@@ -113,15 +144,20 @@
                                     <DataGrid.Columns><DataGridTemplateColumn Width="*"><DataGridTemplateColumn.CellTemplate><DataTemplate>
                                         <StackPanel Margin="4,6">
                                             <TextBlock Text="{Binding Title, Mode=OneWay}" TextWrapping="Wrap"/>
-                                            <TextBlock Text="{Binding Summary, Mode=OneWay}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="36" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
-                                            <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                            <TextBlock Text="{Binding ObjectLabel, Mode=OneWay}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                                            <TextBlock Text="{Binding EvidenceSummary, Mode=OneWay}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="36" Margin="0,4,0,0"/>
+                                            <WrapPanel Margin="0,6,0,0">
                                                 <Border x:Name="SeverityBadge" Background="{DynamicResource SurfaceBrush}" CornerRadius="3" Padding="5,2"><TextBlock x:Name="SeverityLabel" Text="提示" Foreground="{DynamicResource InfoBrush}"/></Border>
-                                                <TextBlock Text="{Binding Scope, Mode=OneWay}" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
-                                            </StackPanel>
+                                                <TextBlock x:Name="ConfidenceLabel" Visibility="Collapsed" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                            </WrapPanel>
+                                            <TextBlock Text="{Binding ScopeLabel, Mode=OneWay}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                                         </StackPanel>
                                         <DataTemplate.Triggers>
                                             <DataTrigger Binding="{Binding Severity, Mode=OneWay}" Value="Critical"><Setter TargetName="SeverityBadge" Property="Background" Value="{DynamicResource CriticalSurfaceBrush}"/><Setter TargetName="SeverityLabel" Property="Foreground" Value="{DynamicResource CriticalBrush}"/><Setter TargetName="SeverityLabel" Property="Text" Value="严重"/></DataTrigger>
                                             <DataTrigger Binding="{Binding Severity, Mode=OneWay}" Value="Warning"><Setter TargetName="SeverityBadge" Property="Background" Value="{DynamicResource WarningSurfaceBrush}"/><Setter TargetName="SeverityLabel" Property="Foreground" Value="{DynamicResource WarningBrush}"/><Setter TargetName="SeverityLabel" Property="Text" Value="警告"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Confidence, Mode=OneWay}" Value="High"><Setter TargetName="ConfidenceLabel" Property="Visibility" Value="Visible"/><Setter TargetName="ConfidenceLabel" Property="Text" Value="置信度 高"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Confidence, Mode=OneWay}" Value="Medium"><Setter TargetName="ConfidenceLabel" Property="Visibility" Value="Visible"/><Setter TargetName="ConfidenceLabel" Property="Text" Value="置信度 中"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Confidence, Mode=OneWay}" Value="Low"><Setter TargetName="ConfidenceLabel" Property="Visibility" Value="Visible"/><Setter TargetName="ConfidenceLabel" Property="Text" Value="置信度 低"/></DataTrigger>
                                         </DataTemplate.Triggers>
                                     </DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn></DataGrid.Columns>
                                 </DataGrid>
@@ -170,7 +206,7 @@
                 </TabControl>
             </Expander>
             <GridSplitter x:Name="LeftSplitter" Grid.Column="1" Width="4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="{DynamicResource BorderBrush}" DragCompleted="PaneSplitter_DragCompleted"/>
-            <TabControl x:Name="PlanGraphTabControl" Grid.Column="2" SelectionChanged="PlanGraphTabControl_SelectionChanged">
+            <TabControl x:Name="PlanGraphTabControl" Grid.Column="2" Template="{StaticResource GraphContentOnlyTemplate}" SelectionChanged="PlanGraphTabControl_SelectionChanged">
                 <TabItem x:Name="GraphTab" Header="计划图" IsSelected="True"><local:PlanGraphControl x:Name="PlanNodifyGraph" NodeSelected="PlanNodifyGraph_NodeSelected" NodeDoubleClicked="PlanNodifyGraph_NodeDoubleClicked"/></TabItem>
                 <TabItem x:Name="OperatorsTab" Header="热点算子">
                     <Grid><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -202,17 +238,22 @@
             <Expander x:Name="RightPanel" Grid.Column="4" Style="{StaticResource WorkspacePane}" IsExpanded="True" AutomationProperties.Name="算子与诊断详情侧栏" Expanded="RightPanel_Expanded" Collapsed="RightPanel_Collapsed">
                 <TabControl x:Name="DetailsTabs">
                     <TabItem x:Name="StructuredDetailsTab" Header="详情">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ScrollViewer x:Name="StructuredDetailsScroll" Focusable="True" AutomationProperties.Name="选中项详情" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="12,6,12,12">
                                 <TextBlock Text="{Binding PlanWorkspace.DetailTitle, Mode=OneWay}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                 <TextBlock Text="{Binding PlanWorkspace.DetailSubtitle, Mode=OneWay}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,6,0,6"/>
                                 <TextBlock Text="指标与证据" Style="{StaticResource DetailHeading}"/>
-                                <ItemsControl ItemsSource="{Binding PlanWorkspace.DetailFacts, Mode=OneWay}"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.3*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Name, Mode=OneWay}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,10,0"/><TextBlock Grid.Column="1" Text="{Binding Value, Mode=OneWay}" TextWrapping="Wrap"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                                <TextBlock Text="原因" Style="{StaticResource DetailHeading}"/><TextBlock Text="{Binding PlanWorkspace.DetailReasons, Mode=OneWay}" TextWrapping="Wrap"/>
-                                <TextBlock Text="建议" Style="{StaticResource DetailHeading}"/><TextBlock Text="{Binding PlanWorkspace.DetailRecommendations, Mode=OneWay}" TextWrapping="Wrap"/>
+                                <ItemsControl ItemsSource="{Binding PlanWorkspace.DetailFacts, Mode=OneWay}"><ItemsControl.ItemTemplate><DataTemplate><Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.3*"/></Grid.ColumnDefinitions><TextBlock Text="{Binding Name, Mode=OneWay}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,10,0"/><TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" Style="{x:Null}" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource TextBrush}" Padding="0" MinHeight="0" MaxHeight="120" VerticalScrollBarVisibility="Auto"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                <StackPanel x:Name="DetailReasonsSection" Visibility="{Binding PlanWorkspace.HasDetailReasons, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}"><TextBlock Text="可能原因" Style="{StaticResource DetailHeading}"/><TextBlock Text="{Binding PlanWorkspace.DetailReasons, Mode=OneWay}" TextWrapping="Wrap"/></StackPanel>
+                                <StackPanel x:Name="DetailRecommendationsSection" Visibility="{Binding PlanWorkspace.HasDetailRecommendations, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}"><TextBlock Text="建议验证" Style="{StaticResource DetailHeading}"/><TextBlock Text="{Binding PlanWorkspace.DetailRecommendations, Mode=OneWay}" TextWrapping="Wrap"/></StackPanel>
                                 <StackPanel Visibility="{Binding PlanWorkspace.HasDetailLimitations, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}"><TextBlock Text="适用条件与限制" Style="{StaticResource DetailHeading}"/><TextBlock Text="{Binding PlanWorkspace.DetailLimitations, Mode=OneWay}" TextWrapping="Wrap"/></StackPanel>
+                                <Expander Header="谓词" IsExpanded="False" Margin="0,12,0,0" Visibility="{Binding PlanWorkspace.HasDetailPredicate, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}"><TextBox Text="{Binding PlanWorkspace.DetailPredicate, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="180" VerticalScrollBarVisibility="Auto"/></Expander>
+                                <Expander Header="输出列" IsExpanded="False" Margin="0,8,0,0" Visibility="{Binding PlanWorkspace.HasDetailOutputColumns, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}"><TextBox Text="{Binding PlanWorkspace.DetailOutputColumns, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="180" VerticalScrollBarVisibility="Auto"/></Expander>
+                                <Expander Header="查询计划采集警告" IsExpanded="False" Margin="0,8,0,0" Visibility="{Binding PlanWorkspace.HasScopeWarnings, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}"><ItemsControl ItemsSource="{Binding PlanWorkspace.ScopeWarnings, Mode=OneWay}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,4"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Expander>
+                                <StackPanel x:Name="DiagnosticEvidenceSection" Visibility="{Binding PlanWorkspace.HasDiagnosticEvidence, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}">
                                 <TextBlock Text="原始证据" Style="{StaticResource DetailHeading}"/>
                                 <ComboBox x:Name="DiagnosticEvidenceSelector" AutomationProperties.Name="诊断证据" ItemsSource="{Binding PlanWorkspace.Evidence, Mode=OneWay}" SelectedItem="{Binding PlanWorkspace.SelectedEvidence, Mode=TwoWay}" DisplayMemberPath="Name" ToolTip="选择证据以定位对应语句和节点"/>
+                                <StackPanel x:Name="SelectedEvidenceSection" Visibility="{Binding PlanWorkspace.HasSelectedEvidence, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}">
                                 <TextBlock Text="证据值" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,8,0,3"/>
                                 <TextBox x:Name="SelectedEvidenceValue" AutomationProperties.Name="选中证据值" Text="{Binding PlanWorkspace.SelectedEvidence.Value, Mode=OneWay, TargetNullValue=未采集, FallbackValue=未采集}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="96" VerticalScrollBarVisibility="Auto"/>
                                 <Grid Margin="0,6,0,0">
@@ -223,9 +264,14 @@
                                     <TextBlock Grid.Row="1" Text="来源" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,0,10,0"/>
                                     <TextBlock x:Name="SelectedEvidenceSource" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="选中证据来源" Text="{Binding PlanWorkspace.SelectedEvidence.Source, TargetNullValue=未采集, FallbackValue=未采集, Mode=OneWay}" TextWrapping="Wrap"/>
                                 </Grid>
+                                </StackPanel>
+                                </StackPanel>
                                 <Button Content="查看原始 SQL / XML" Click="ShowEvidenceSource_Click" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2"/>
+                                <TextBlock Text="{Binding PlanWorkspace.OperatorStatusSummary, Mode=OneWay}" Visibility="{Binding PlanWorkspace.HasOperatorDetails, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,12,0,0"/>
+                                <StackPanel Visibility="{Binding PlanWorkspace.HasRelatedFindings, Converter={StaticResource BoolToVisibilityConverter}, Mode=OneWay}">
                                 <TextBlock Text="{Binding PlanWorkspace.RelatedFindingsSummary, Mode=OneWay}" Style="{StaticResource DetailHeading}" TextWrapping="Wrap"/>
-                                <ListBox SelectionChanged="DiagnosticIssuesGrid_SelectionChanged" ItemsSource="{Binding PlanWorkspace.RelatedFindings, Mode=OneWay}" SelectedItem="{Binding PlanWorkspace.SelectedIssue, Mode=OneWay}" BorderThickness="0" Background="Transparent"><ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Title, Mode=OneWay}" TextWrapping="Wrap" Margin="2,4"/></DataTemplate></ListBox.ItemTemplate></ListBox>
+                                <ListBox SelectionChanged="DiagnosticIssuesGrid_SelectionChanged" ItemsSource="{Binding PlanWorkspace.RelatedFindings, Mode=OneWay}" SelectedItem="{Binding PlanWorkspace.SelectedIssue, Mode=OneWay}" BorderThickness="0" Background="Transparent"><ListBox.ItemTemplate><DataTemplate><StackPanel Margin="2,4"><TextBlock Text="{Binding Title, Mode=OneWay}" TextWrapping="Wrap"/><TextBlock Text="{Binding ScopeLabel, Mode=OneWay}" Foreground="{DynamicResource SecondaryTextBrush}" TextWrapping="Wrap" Margin="0,3,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate></ListBox>
+                                </StackPanel>
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>

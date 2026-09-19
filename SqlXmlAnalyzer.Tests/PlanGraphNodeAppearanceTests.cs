@@ -22,9 +22,12 @@ public sealed class PlanGraphNodeAppearanceTests
         var palette = WorkspaceThemeService.Palette(dark);
         var parent = InputFieldMappingTests.RelOp("<NestedLoops><RelOp NodeId='1' PhysicalOp='Constant Scan' EstimateRows='1'/></NestedLoops>");
         parent.SetAttributeValue("NodeId", "0");
+        var document = SafeXmlHelper.ParseSafe(PlanIdentityModelTests.Wrap(
+            $"<StmtSimple StatementText='SELECT 1'><QueryPlan>{parent}</QueryPlan></StmtSimple>"));
+        parent = document.Descendants(parent.Name).First();
         graph.LoadFromExecutionPlan(parent.Document!, parent.Name.Namespace,
             parent.DescendantsAndSelf().Where(e => e.Name.LocalName == "RelOp").ToArray());
-        // Loading selects the most expensive operator; start explicitly with no selection.
+        // Loading selects the branch root; start explicitly with no selection.
         graph.SelectedNode = null;
         graph.Measure(new Size(900, 600)); graph.Arrange(new Rect(0, 0, 900, 600)); graph.UpdateLayout();
         var node = graph.AllNodes.Single(n => n.NodeId == "0");

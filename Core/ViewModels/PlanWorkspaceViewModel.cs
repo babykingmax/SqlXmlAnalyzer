@@ -20,6 +20,8 @@ public sealed record PlanStatementChoice(PlanStatement Statement, PlanQueryPlan?
 
 public sealed record PlanWorkspaceIssue(PlanLocation Location, PlanDiagnostic? Diagnostic, RuleRun? Run)
 {
+    public bool HasResolvedOperatorScope { get; init; }
+    public IReadOnlyList<MissingIndexSuggestion> IndexCandidates { get; init; } = [];
     public string Title => Diagnostic?.Title ?? Run!.Reason;
     public string Severity => Diagnostic?.Severity.ToString() ?? (Run?.Status == RuleRunStatus.Failed ? "Critical" : "N/A");
     public string Confidence => Diagnostic?.Confidence.ToString() ?? "N/A";
@@ -31,6 +33,9 @@ public sealed record PlanWorkspaceIssue(PlanLocation Location, PlanDiagnostic? D
     public string RuleId => Diagnostic?.RuleId ?? Run?.RuleId ?? "";
     public string StatusLabel => Diagnostic != null ? "发现问题" : Run?.Status == RuleRunStatus.Failed ? "检查失败" : "未执行";
     public string Summary => Diagnostic?.Summary ?? Run?.Reason ?? "";
+    public string ScopeLabel => PlanFindingPresentation.ScopeLabel(this);
+    public string ObjectLabel => PlanFindingPresentation.ObjectLabel(this);
+    public string EvidenceSummary => PlanFindingPresentation.EvidenceSummary(this);
 }
 
 public sealed record PlanWorkspaceSelection(PlanStatementChoice Choice, IReadOnlyList<XElement> Operators,
@@ -50,6 +55,8 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
     private PlanStatementChoice? _selectedStatement;
     private PlanWorkspaceIssue? _selectedIssue;
     private DiagnosticEvidence? _selectedEvidence;
+    public PlanDetailsSelection DetailsSelection { get; private set; } = new(PlanDetailsKind.None, null);
+    public PlanDetailsKind DetailsKind => DetailsSelection.Kind;
     public PlanWorkspaceViewModel(IUnexpectedErrorReporter? unexpectedErrors = null, Func<XDocument, PlanDocument?>? readModel = null)
     {
         _unexpectedErrors = unexpectedErrors ?? UnexpectedErrorReporter.Shared;
@@ -117,6 +124,8 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
                 if (value != null && !Issues.Contains(value)) throw new InvalidDataException("所选诊断不属于当前范围，请重新选择。");
                 _selectedIssue = value; _selectedEvidence = null;
                 SourceTarget = value == null ? null : Resolve(value.Location);
+                DetailsSelection = value == null ? new(Selection == null ? PlanDetailsKind.None : PlanDetailsKind.Statement, Selection?.Choice.Statement.Location)
+                    : new(value.Diagnostic != null ? PlanDetailsKind.Diagnostic : PlanDetailsKind.CheckRun, value.Location, value.Diagnostic?.DiagnosticId, value.Run?.RunId);
                 NotifyEvidence();
             });
         }
@@ -140,7 +149,9 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
                     SelectStatement(Statements.First(s => s.Statement.Key == value.Location.Statement
                         && (value.Location.QueryPlan == null || s.QueryPlan?.Key == value.Location.QueryPlan)));
                 }
-                _selectedIssue = issue; _selectedEvidence = value; SourceTarget = target; NotifyEvidence();
+                _selectedIssue = issue; _selectedEvidence = value; SourceTarget = target;
+                DetailsSelection = new(PlanDetailsKind.Diagnostic, issue?.Location, issue?.Diagnostic?.DiagnosticId);
+                NotifyEvidence();
             });
         }
     }
@@ -179,6 +190,7 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
         else
         {
             Selection = null; Status = "所选 Batch 没有语句；未采集可展示的计划。";
+            DetailsSelection = new(PlanDetailsKind.None, null);
             _selectedIssue = null; _selectedEvidence = null; SourceTarget = null; NotifySelection();
         }
     }
@@ -192,9 +204,15 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
         bool Includes(PlanLocation location) => location.DocumentId == Model.Envelope.DocumentId
             && Reporting.DiagnosticReportFactory.Includes(location, choice.Statement.Key, choice.QueryPlan?.Key);
         var runs = Report?.Runs.Where(r => Includes(r.Location) && r.ReasonCode != "RULE_OUTSIDE_SCOPE").ToArray() ?? Array.Empty<RuleRun>();
-        var issues = (Report?.Diagnostics.Where(d => Includes(d.Location)).Select(d => new PlanWorkspaceIssue(d.Location, d, null))
+        var operatorKeys = Model.Operators.Select(op => op.Key).ToHashSet();
+        PlanWorkspaceIssue Present(PlanLocation location, PlanDiagnostic? diagnostic, RuleRun? run) => new(location, diagnostic, run)
+        {
+            HasResolvedOperatorScope = location.Operator is { } key && operatorKeys.Contains(key),
+            IndexCandidates = _indexes
+        };
+        var issues = (Report?.Diagnostics.Where(d => Includes(d.Location)).Select(d => Present(d.Location, d, null))
             ?? Enumerable.Empty<PlanWorkspaceIssue>()).Concat(runs.Where(r => r.Status is RuleRunStatus.Skipped or RuleRunStatus.Failed)
-                .Select(r => new PlanWorkspaceIssue(r.Location, null, r))).ToArray();
+                .Select(r => Present(r.Location, null, r))).ToArray();
         string status = Report == null ? "尚无规则执行记录，请重新分析。" :
             $"当前范围（含文档诊断）：Hit {runs.Count(r => r.Status == RuleRunStatus.Hit)} / NoHit {runs.Count(r => r.Status == RuleRunStatus.NoHit)} / Skipped {runs.Count(r => r.Status == RuleRunStatus.Skipped)} / Failed {runs.Count(r => r.Status == RuleRunStatus.Failed)}。";
         if (operators.Length == 0) status += " 未采集当前语句的算子。";
@@ -204,6 +222,7 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
         _selectedStatement = choice;
         Selection = new(choice, operators, issues, _indexes.Where(i => i.Location != null && Includes(i.Location)).ToArray(), status);
         Status = status; _selectedIssue = null; _selectedEvidence = null; SourceTarget = null;
+        DetailsSelection = new(PlanDetailsKind.Statement, choice.QueryPlan?.Location ?? choice.Statement.Location);
         NotifySelection();
         Logger.Debug($"IMP20 selection applied: operators={operators.Length}, issues={issues.Length}.");
         if (operators.Length == 0 || Report == null) Logger.Warning("IMP20 selection has no operator or diagnostic evidence.");
@@ -230,8 +249,10 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
         var location = Model?.FindLocation(element);
         if (location?.Operator == null || Selection?.Operators.Contains(element) != true)
             throw new InvalidDataException("节点不属于当前选择。");
-        _selectedIssue = Findings.FirstOrDefault(issue => issue.Location.Operator == location.Operator);
-        _selectedEvidence = null; SourceTarget = Resolve(location); NotifyEvidence();
+        _selectedIssue = null;
+        _selectedEvidence = null; SourceTarget = Resolve(location);
+        DetailsSelection = new(PlanDetailsKind.Operator, location);
+        NotifyEvidence();
     });
 
     public void ReportFailure(Exception exception) => Fail(exception);
@@ -250,6 +271,7 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
     {
         Document = null; Model = null; Report = null; Selection = null; _indexes = Array.Empty<MissingIndexSuggestion>();
         _selectedBatch = null; _selectedStatement = null; _selectedIssue = null; _selectedEvidence = null; SourceTarget = null;
+        DetailsSelection = new(PlanDetailsKind.None, null);
         Statements = Array.Empty<PlanStatementChoice>(); Context = "尚未打开执行计划。"; Status = "尚未采集计划。";
         RefactoringNotices = "";
         OnPropertyChanged(nameof(RefactoringNotices)); OnPropertyChanged(nameof(HasRefactoringNotices));
@@ -268,6 +290,7 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(SelectedIssue)); OnPropertyChanged(nameof(SelectedEvidence)); OnPropertyChanged(nameof(Details));
         OnPropertyChanged(nameof(Evidence)); OnPropertyChanged(nameof(SourceTarget));
+        OnPropertyChanged(nameof(DetailsSelection)); OnPropertyChanged(nameof(DetailsKind));
         RefreshPresentationDetails();
     }
 }

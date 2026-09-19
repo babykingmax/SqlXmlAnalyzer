@@ -33,7 +33,7 @@ public sealed class AccessiblePlanNode : ContentControl
         protected override string GetClassNameCore() => nameof(AccessiblePlanNode);
         protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.ListItem;
         protected override string GetNameCore() => owner.DataContext is PlanNodeViewModel node
-            ? $"{node.Identity?.QueryPlan.Statement}，Node {node.NodeId}，{node.PhysicalOp}，诊断 {node.Diagnostics?.Diagnostics.Count ?? 0} 项" : "执行计划节点";
+            ? $"{node.Identity?.QueryPlan.Statement}，Node {node.NodeId}，{node.PhysicalOp}，所属诊断 {node.DiagnosticCount} 项" : "执行计划节点";
         protected override string GetHelpTextCore() => "方向键选择节点，Enter 查看节点详情，F8 定位问题，Ctrl+Shift+E 查看原始证据。";
         public override object? GetPattern(PatternInterface patternInterface) => patternInterface == PatternInterface.Invoke ? this : base.GetPattern(patternInterface);
         public void Invoke()

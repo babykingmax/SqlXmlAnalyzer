@@ -13,6 +13,7 @@ using SqlXmlAnalyzer.Analysis;
 using SqlXmlAnalyzer.Application;
 using SqlXmlAnalyzer.Application.Services;
 using SqlXmlAnalyzer.Core.Services;
+using SqlXmlAnalyzer.Core.ViewModels;
 using SqlXmlAnalyzer.Refactoring;
 using SqlXmlAnalyzer.Services;
 using SqlXmlAnalyzer.Views;
@@ -58,7 +59,20 @@ internal static class Program
             Wait(main.AnalyzeFileAsync(demo));
             var graph = workspace.NodifyGraph;
             Until(() => graph.AllNodes.Count == 4 && graph.PendingPage.IsCompleted);
-            workspace.FocusGraph(); Pump(); graph.FitCurrentGraph(); Pump();
+            Require(main.ViewModel.PlanWorkspace.DetailsKind == PlanDetailsKind.Statement && graph.SelectedNode == null,
+                "Initial asynchronous load retains statement facts before explicit node selection");
+            Settle();
+            Capture(main, Path.Combine(args[1], "initial-statement-facts.png"), 1);
+            workspace.FocusGraph(); Pump(); graph.ResetZoom(); Pump();
+            Settle();
+            Capture(main, Path.Combine(args[1], "default-workspace.png"), 1);
+            if (args.Contains("--small-plan"))
+            {
+                VerifySmallPlan(main, workspace, args[0], args[1]);
+                Require(string.IsNullOrWhiteSpace(errors.ToString()), "No small-plan binding errors: " + errors);
+                File.WriteAllText(Path.Combine(args[1], "small-plan-verification.json"), JsonSerializer.Serialize(new { Passed = true, Checks, BindingErrors = 0 }, new JsonSerializerOptions { WriteIndented = true }));
+                return 0;
+            }
             if (args.Contains("--tooltips"))
             {
                 CaptureNodeTooltips(main, graph, args[1]);
@@ -95,21 +109,26 @@ internal static class Program
                 ChangeTheme(main, dark);
                 main.Width = resolution.Item1 / scale;
                 main.Height = resolution.Item2 / scale;
-                workspace.FocusGraph(); Settle(); graph.FitCurrentGraph(); Settle();
-                VerifyFit(graph, $"{resolution} at {scale:P0}");
+                workspace.ApplyPreferences(new());
+                workspace.FocusGraph(); Settle(); graph.ResetZoom(); graph.LocateSelectedNode(); Settle();
+                VerifyReadableSelection(graph, $"{resolution} at {scale:P0}");
                 Require(graph.IsVisible && graph.ActualHeight > 0 && graph.ActualWidth > 0, "Graph remains visible in matrix");
-                double ratio = graph.ActualHeight / workspace.ActualHeight;
+                var editor = (Nodify.NodifyEditor)graph.FindName("Editor");
+                double ratio = editor.ActualHeight / workspace.ActualHeight;
                 if (ratio < .65) layoutFailures.Add($"{resolution}, scale={scale}, ratio={ratio:F3}");
                 Require(graph.ActualWidth <= workspace.ActualWidth + 1, "Graph fits workspace width");
                 var name = $"{(dark ? "dark" : "light")}-{resolution.Item1}x{resolution.Item2}-{scale * 100:0}";
                 Matrix.Add(new { name, WorkspaceWidth = workspace.ActualWidth, WorkspaceHeight = workspace.ActualHeight,
-                    GraphWidth = graph.ActualWidth, GraphHeight = graph.ActualHeight, GraphHeightRatio = ratio,
+                    NetCanvasWidth = editor.ActualWidth, NetCanvasHeight = editor.ActualHeight, NetCanvasHeightRatio = ratio,
+                    ReadingZoom = editor.ViewportZoom,
                     ActualMonitorDpi = VisualTreeHelper.GetDpi(main).DpiScaleX });
                 Capture(main, Path.Combine(args[1], name + ".png"), scale);
             }
             File.WriteAllText(Path.Combine(args[1], "layout-matrix.json"), JsonSerializer.Serialize(Matrix, new JsonSerializerOptions { WriteIndented = true }));
-            Require(layoutFailures.Count == 0, "Default graph height >=65%: " + string.Join("; ", layoutFailures));
+            Require(layoutFailures.Count == 0, "Default net canvas height >=65%: " + string.Join("; ", layoutFailures));
             ChangeTheme(main, false); main.Width = 1920; main.Height = 1080; workspace.FocusGraph(); Pump();
+            workspace.FocusIssues(); Settle();
+            Capture(main, Path.Combine(args[1], "issues-navigation.png"), 1);
             main.ViewModel.PlanWorkspace.SelectedIssue = finding; Wait(graph.PendingPage); Pump();
             workspace.OpenEvidence(); Pump();
             Require(((TextBox)workspace.FindName("EvidenceSql")).IsVisible, "Evidence command opens auxiliary source view");
@@ -118,6 +137,19 @@ internal static class Program
             workspace.GraphTabControl.SelectedIndex = 1; Pump();
             Require(workspace.RecostDataGrid.IsVisible, "Hotspots are a primary view");
             Capture(main, Path.Combine(args[1], "hotspots.png"), 1);
+
+            workspace.ApplyPreferences(workspace.CapturePreferences() with { AuxiliaryHeight = 600 });
+            workspace.OpenAuxiliary("statistics"); Settle();
+            Require(workspace.StatisticsHistogram.SourceKind != StatisticsSourceKind.TeachingExample,
+                "Opening statistics does not invent a teaching distribution");
+            Require(((FrameworkElement)workspace.StatisticsHistogram.FindName("HistogramEmptyHint")).Visibility == Visibility.Visible,
+                "A plan without an imported histogram explicitly shows the missing histogram");
+            foreach (bool dark in new[] { false, true })
+            {
+                ChangeTheme(main, dark); Settle();
+                Capture(main, Path.Combine(args[1], $"statistics-{(dark ? "dark" : "light")}.png"), 1);
+            }
+            workspace.ApplyPreferences(workspace.CapturePreferences() with { AuxiliaryHeight = 220 });
 
             ((Expander)workspace.FindName("AuxiliaryPanel")).IsExpanded = false;
             foreach (string shape in new[] { "balanced", "uneven" })
@@ -149,25 +181,50 @@ internal static class Program
                 var timer = Stopwatch.StartNew();
                 Wait(main.AnalyzeFileAsync(file));
                 workspace.FocusGraph(); Pump();
-                Require(graph.AllNodes.Count == count && graph.Nodes.Count <= 64, $"Bounded page for {count} nodes");
-                graph.FitCurrentGraph(); Settle(); VerifyFit(graph, $"first page of {count}");
+                Require(graph.AllNodes.Count == count && graph.Nodes.Count <= 64, $"Bounded connected reading slice for {count} nodes");
+                Require(((Nodify.NodifyEditor)graph.FindName("Editor")).ViewportZoom == 1, $"Initial branch is readable at 100% for {count} nodes");
+                graph.SelectKeyboardNode(graph.Nodes[0]); graph.LocateSelectedNode(); Settle();
+                VerifyReadableSelection(graph, $"root branch of {count}");
+                graph.ShowOverview(); Settle();
+                Require(graph.IsOverview && graph.OverviewSnapshot != null, $"Independent complete overview for {count} nodes");
+                Require(graph.OverviewSnapshot!.Nodes.Length == count, $"Overview covers all {count} operators");
+                Capture(main, Path.Combine(args[1], $"overview-{count}.png"), 1);
+                var originalSlice = graph.CurrentSlice!;
+                var overview = (PlanGraphOverview)graph.FindName("Overview");
+                var overviewViewport = overview.Viewport;
+                graph.SelectedNode = graph.AllNodes.Last();
+                Wait(graph.ReadSelectedBranchAsync()); Settle();
+                Wait(graph.GoBackAsync()); Settle();
+                Require(graph.IsOverview && graph.CurrentSlice!.Root == originalSlice.Root
+                    && graph.CurrentSlice.Keys.SequenceEqual(originalSlice.Keys), $"Overview return restores the reading root and keys for {count}");
+                Require(graph.CurrentSlice!.Boundaries.SequenceEqual(originalSlice.Boundaries), $"Overview return restores boundaries for {count}");
+                Require(overview.ReadingKeys.SetEquals(originalSlice.Keys), $"Overview return restores reading markers for {count}");
+                Require(overview.Viewport == overviewViewport, $"Overview return preserves its viewport for {count}");
+                if (count == 100) Capture(main, Path.Combine(args[1], "overview-return-reading-range.png"), 1);
+                graph.SelectedNode = graph.AllNodes[0];
+                Wait(graph.ReadSelectedBranchAsync()); Settle();
                 if (count == 100)
                 {
                     main.Width = 640; main.Height = 360;
-                    workspace.FocusGraph(); Settle(); graph.FitCurrentGraph(); Settle();
-                    VerifyFit(graph, "64-node page at 1280x720 / 200% equivalent viewport");
+                    workspace.FocusGraph(); Settle(); graph.ResetZoom(); graph.LocateSelectedNode(); Settle();
+                    VerifyReadableSelection(graph, "64-card branch at 1280x720 / 200% equivalent viewport");
                     Capture(main, Path.Combine(args[1], "large-plan-small-viewport.png"), 2);
                     main.Width = 1920; main.Height = 1080;
-                    workspace.FocusGraph(); Settle(); graph.FitCurrentGraph(); Settle();
+                    workspace.FocusGraph(); Settle(); graph.ResetZoom(); graph.LocateSelectedNode(); Settle();
                 }
                 var target = graph.AllNodes.Last();
                 graph.SelectOperator(target.Identity!); Wait(graph.PendingPage); Pump();
-                Require(ReferenceEquals(graph.SelectedNode, target) && graph.Nodes.Contains(target), $"Cross-page navigation reaches target for {count} nodes");
+                Require(ReferenceEquals(graph.SelectedNode, target) && graph.Nodes.Contains(target), $"Cross-branch navigation reaches target for {count} nodes");
                 graph.LocateSelectedNode(); Pump();
-                Require(graph.SearchNodes(target.NodeId).Any(n => ReferenceEquals(n, target)), $"Search reaches last page for {count} nodes");
+                Require(graph.SearchNodes(target.NodeId).Any(n => ReferenceEquals(n, target)), $"Search includes every branch for {count} nodes");
+                VerifyReadableSelection(graph, $"selected target of {count}");
+                Require(graph.CanNavigateBack, "Cross-range navigation records a return position");
+                Wait(graph.GoBackAsync()); Settle();
+                Require(graph.Nodes.Count <= 64, "Returning retains the bounded reading slice");
                 Matrix.Add(new { Nodes = count, ElapsedMs = timer.ElapsedMilliseconds, VisibleNodes = graph.Nodes.Count });
                 if (count == 1000) Capture(main, Path.Combine(args[1], "large-plan-boundary.png"), 1);
             }
+            VerifySmallPlan(main, workspace, args[0], args[1]);
             Wait(main.AnalyzeFileAsync(Path.Combine(args[0], "SqlXmlAnalyzer.Tests/TestData/imp10_scoped_identities.sqlplan")));
             if (main.ViewModel.PlanWorkspace.Statements.Count > 1)
             {
@@ -192,6 +249,59 @@ internal static class Program
             main?.Close(); app?.Shutdown();
         }
     }
+    private static void VerifySmallPlan(MainWindow main, PlanWorkspaceView workspace, string repository, string output)
+    {
+        var graph = workspace.NodifyGraph;
+        Wait(main.AnalyzeFileAsync(Path.Combine(repository, "SqlXmlAnalyzer.Tests/TestData/small_plan_six_left_joins.sqlplan")));
+        workspace.ApplyPreferences(new());
+        workspace.FocusGraph(); Settle();
+        main.Width = 1920; main.Height = 1080;
+        foreach (bool compact in new[] { false, true })
+        {
+            graph.CompactNodes = compact; Wait(graph.PendingPage); Settle();
+            graph.FitCurrentGraph(); Settle();
+            var smallEditor = (Nodify.NodifyEditor)graph.FindName("Editor");
+            var smallBounds = Rect.Empty;
+            foreach (var node in graph.Nodes) smallBounds.Union(new Rect(node.Location, new Size(node.CardWidth, node.DisplayHeight)));
+            File.WriteAllText(Path.Combine(output, $"small-plan-{compact}-metrics.json"), JsonSerializer.Serialize(new
+            {
+                Compact = compact, Zoom = smallEditor.ViewportZoom, CanvasWidth = smallEditor.ActualWidth, CanvasHeight = smallEditor.ActualHeight,
+                PlanWidth = smallBounds.Width, PlanHeight = smallBounds.Height
+            }, new JsonSerializerOptions { WriteIndented = true }));
+            Require(graph.AllNodes.Count == 20 && graph.Nodes.Count == 20 && graph.Connections.Count == 19,
+                $"Small six-join plan retains all 20 operators and 19 real edges, compact={compact}");
+            Require(graph.CurrentSlice!.Boundaries.Length == 0 && graph.CurrentSlice.HiddenDescendantCount == 0,
+                "Small plan has no depth truncation or hidden inputs");
+            if (compact) Require(((Nodify.NodifyEditor)graph.FindName("Editor")).ViewportZoom == 1,
+                "The complete compact six-join plan fits at 100% without shrinking titles");
+            foreach (bool dark in new[] { false, true })
+            {
+                ChangeTheme(main, dark); Settle();
+                VerifyFit(graph, $"small plan compact={compact}"); VerifyCardSeparation(graph);
+                Capture(main, Path.Combine(output, $"small-plan-{(compact ? "compact" : "standard")}-{(dark ? "dark" : "light")}.png"), 1);
+            }
+            if (compact)
+            {
+                main.Width = 640; main.Height = 360;
+                graph.ResetZoom(); graph.LocateSelectedNode(); Settle();
+                VerifyReadableSelection(graph, "compact card at 640x360 DIP");
+                Capture(main, Path.Combine(output, "small-plan-compact-small-viewport.png"), 2);
+                main.Width = 1920; main.Height = 1080;
+            }
+        }
+        graph.CompactNodes = false; Wait(graph.PendingPage);
+    }
+    private static void VerifyReadableSelection(PlanGraphControl graph, string context)
+    {
+        var editor = (Nodify.NodifyEditor)graph.FindName("Editor");
+        Require(editor.ViewportZoom >= 1, $"Reading keeps at least 100%: {context}");
+        var node = graph.SelectedNode ?? throw new InvalidOperationException("Readable check needs a selected node");
+        var container = (FrameworkElement)editor.ItemContainerGenerator.ContainerFromItem(node);
+        Require(container != null, "Selected reading node has a measured card");
+        var visibleBounds = container!.TransformToAncestor(editor).TransformBounds(new Rect(container.RenderSize));
+        Require(new Rect(-1, -1, editor.ActualWidth + 2, editor.ActualHeight + 2).Contains(visibleBounds),
+            $"Selected card is fully visible: {context}; card={visibleBounds}; canvas={editor.RenderSize}");
+    }
     private static void VerifyFit(PlanGraphControl graph, string context)
     {
         var editor = (Nodify.NodifyEditor)graph.FindName("Editor");
@@ -215,8 +325,8 @@ internal static class Program
         for (int first = 0; first < nodes.Length; first++)
         for (int second = first + 1; second < nodes.Length; second++)
         {
-            var a = new Rect(nodes[first].Location, new Size(PlanGraphNodeMetrics.Width, PlanGraphNodeMetrics.Height));
-            var b = new Rect(nodes[second].Location, new Size(PlanGraphNodeMetrics.Width, PlanGraphNodeMetrics.Height));
+            var a = new Rect(nodes[first].Location, new Size(nodes[first].CardWidth, nodes[first].DisplayHeight));
+            var b = new Rect(nodes[second].Location, new Size(nodes[second].CardWidth, nodes[second].DisplayHeight));
             Require(!a.IntersectsWith(b), "Branching plan cards do not overlap");
         }
     }

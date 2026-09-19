@@ -17,7 +17,8 @@ public sealed class PlanWorkspacePreferencesTests
             var preferences = new PlanWorkspacePreferences
             {
                 LeftWidth = 310, RightWidth = 360, ActiveView = "operators", LeftOpen = false,
-                Columns = [new("ActualRows", 150, 3, false), new("ObjectDisplay", 260, 0, true)]
+                Columns = [new("ActualRows", 150, 3, false), new("ObjectDisplay", 260, 0, true)],
+                Graph = new() { CompactNodes = true }
             };
             store.Save(preferences).Should().BeTrue();
             store.Load().Should().BeEquivalentTo(preferences);
@@ -61,6 +62,42 @@ public sealed class PlanWorkspacePreferencesTests
         result.AuxiliaryHeight.Should().Be(120);
         result.ActiveView.Should().Be("graph");
         result.Columns.Should().ContainSingle().Which.Should().Be(new PlanGridColumnPreference("ActualRows", 120, 0, true));
+    }
+
+    [Fact]
+    public void V1Upgrade_ResetsOnlyInitialVisibilityAndViewOnce()
+    {
+        string file = Path.GetTempFileName();
+        try
+        {
+            var original = new PlanWorkspacePreferences
+            {
+                Version = 1, LeftWidth = 410, RightWidth = 475, LeftOpen = true, RightOpen = false,
+                AuxiliaryOpen = true, AuxiliaryHeight = 315, ActiveView = "operators", CompactPane = "issues",
+                Columns = [new("对象", 290, 2, false)],
+                Graph = new() { ViewMode = DiagramViewMode.Rows, HasExplicitViewMode = true, LayoutMode = PlanLayoutMode.Vertical }
+            };
+            File.WriteAllText(file, System.Text.Json.JsonSerializer.Serialize(original));
+            var store = new PlanWorkspacePreferencesStore(file);
+            var migrated = store.Load();
+            migrated.Version.Should().Be(2);
+            migrated.LeftOpen.Should().BeFalse();
+            migrated.RightOpen.Should().BeTrue();
+            migrated.AuxiliaryOpen.Should().BeFalse();
+            migrated.ActiveView.Should().Be("graph");
+            migrated.CompactPane.Should().Be("graph");
+            migrated.LeftWidth.Should().Be(original.LeftWidth);
+            migrated.RightWidth.Should().Be(original.RightWidth);
+            migrated.AuxiliaryHeight.Should().Be(original.AuxiliaryHeight);
+            migrated.Columns.Should().BeEquivalentTo(original.Columns);
+            migrated.Graph.Should().BeEquivalentTo(original.Graph);
+            System.Text.Json.JsonSerializer.Deserialize<PlanWorkspacePreferences>(File.ReadAllText(file))!.Version.Should().Be(2);
+
+            var userChoice = migrated with { LeftOpen = true, RightOpen = false, AuxiliaryOpen = true, ActiveView = "operators", CompactPane = "issues" };
+            store.Save(userChoice).Should().BeTrue();
+            store.Load().Should().BeEquivalentTo(userChoice, "new user choices survive subsequent opens");
+        }
+        finally { File.Delete(file); }
     }
 
     [Fact]

@@ -8,4 +8,5 @@ public sealed record PlanGraphPreferences
     public PlanColorMode ColorMode { get; init; } = PlanColorMode.TotalCost;
     public LinkMetricMode LinkMetric { get; init; } = LinkMetricMode.RowCount;
     public bool ShowConnectionLabels { get; init; } = true;
+    public bool CompactNodes { get; init; }
 }

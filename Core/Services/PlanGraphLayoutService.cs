@@ -20,18 +20,17 @@ namespace SqlXmlAnalyzer.Core.Services
     public sealed class PlanGraphLayoutService
     {
         private const double Origin = 50;
-        private const double SiblingGap = 24;
-        private const double HorizontalLevelGap = 72;
-        private const double VerticalLevelGap = 64;
 
         public IReadOnlyList<PlanGraphLayoutPosition> CalculateLayout(
             IReadOnlyList<XElement> relOps,
             XNamespace ns,
             ISet<XElement>? collapsedRelOps,
-            PlanGraphLayoutDirection direction)
+            PlanGraphLayoutDirection direction,
+            PlanGraphCardMetrics? cardMetrics = null)
         {
             ArgumentNullException.ThrowIfNull(relOps);
             ArgumentNullException.ThrowIfNull(ns);
+            var metrics = cardMetrics ?? PlanGraphNodeMetrics.Standard;
 
             if (relOps.Count == 0)
             {
@@ -89,8 +88,8 @@ namespace SqlXmlAnalyzer.Core.Services
             }
 
             double crossStep = direction == PlanGraphLayoutDirection.Horizontal
-                ? PlanGraphNodeMetrics.Height + SiblingGap
-                : PlanGraphNodeMetrics.Width + SiblingGap;
+                ? metrics.Height + metrics.SiblingGap
+                : metrics.Width + metrics.SiblingGap;
             for (int index = traversal.Count - 1; index >= 0; index--)
             {
                 FirstWalk(traversal[index], crossStep);
@@ -108,8 +107,8 @@ namespace SqlXmlAnalyzer.Core.Services
             }
 
             double levelStep = direction == PlanGraphLayoutDirection.Horizontal
-                ? PlanGraphNodeMetrics.Width + HorizontalLevelGap
-                : PlanGraphNodeMetrics.Height + VerticalLevelGap;
+                ? metrics.Width + metrics.HorizontalGap
+                : metrics.Height + metrics.VerticalGap;
             var positions = new Dictionary<XElement, PlanGraphLayoutPosition>();
             foreach (LayoutNode node in traversal)
             {

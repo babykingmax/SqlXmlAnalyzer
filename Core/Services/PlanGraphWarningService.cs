@@ -28,6 +28,15 @@ namespace SqlXmlAnalyzer.Core.Services
 
     public sealed class PlanGraphWarningService
     {
+        public string BuildOperatorNotices(XElement relOp, XNamespace ns, PlanGraphWarningContext context)
+        {
+            var warnings = new List<string>();
+            AddRelOpWarnings(relOp, ns, warnings);
+            AddImplicitConversionWarnings(relOp, ns, warnings);
+            AddRuntimeWarnings(relOp, ns, context, warnings);
+            return string.Join(Environment.NewLine, warnings);
+        }
+
         public PlanGraphWarningResult BuildWarnings(
             XElement relOp,
             XNamespace ns,

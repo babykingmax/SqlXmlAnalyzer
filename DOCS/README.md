@@ -4,13 +4,16 @@
 
 | 文档 | 当前用途 |
 | --- | --- |
-| [执行计划工作区设计与差距评估](plan-workspace-design-and-gap-assessment.md) | 当前能力、Plan Explorer/dbForge 对照、已实现布局与 PW-01～PW-06 后续范围 |
+| [执行计划可读优先实施规格](plan-workspace-readable-first.md) | 本轮 PW-01～PW-05 默认布局、完整概览／分支阅读、输入职责、诊断与统计来源 |
+| [执行计划工作区设计与差距评估](plan-workspace-design-and-gap-assessment.md) | 当前能力、竞品依据、历史反例、本轮实施和 PW-06 后续范围 |
 | [任务验收矩阵](verification/plan-workspace-redesign/acceptance-matrix.md) | 自动回归、几何验证、已知可用性不足和待实机验收分别记录 |
 | [计划图改动与历史验证](verification/plan-workspace-redesign/graph-polish.md) | 节点、缩放、布局、真实生产控件离屏截图和自 DUMP 测试停滞记录 |
 | [工作区重构验证入口](verification/plan-workspace-redesign/README.md) | 重构各阶段与当前评估的证据关系、复现命令 |
+| [最新小计划完整性记录](verification/plan-workspace-redesign/small-plan-completeness.md) | 小计划全部深度、紧凑节点和隐藏入口；含本次构建、回归与生产 WPF 证据链接 |
+| [PW 初版验证记录](verification/plan-workspace-redesign/readable-first-validation.json) | PW-01～PW-05 初版构建、回归及生产 WPF 离屏结果；按源版本核对 |
 | [使用指南](../UserGuide.md) / [架构指南](../Architecture.md) | 当前操作路径、展示责任及在线/离线能力边界 |
 
-2026-09-10 的最新图形代码历史回归为 Debug/Release 各 3066 通过。几何与绑定检查通过不表示 PW-01～PW-05 已修复，也不替代真实 DPI、键盘任务或正式发布审批。以下保留其他阶段的原始记录，不将旧证据改记为当前通过。
+PW-01～PW-05 本轮已实施，自动验证结果见验收入口；真实 DPI、实体键盘、屏幕阅读器与专家任务仍待实机验证。2026-09-10 的图形代码历史回归为 Debug/Release 各 3066 通过；24 组矩阵、1284 项断言和 0 绑定错误没有证明极小比例下可读。自转储测试停滞及其复跑记录继续保留。以下为其他阶段原始记录，不将旧证据改记为当前通过，也不据此替代正式发布审批。
 
 - [IMP-30 审查修复与加固](IMP-30审查修复与加固说明.md) — 修复候选构建关联、完整命令超时、路径解析、原始输出绑定和异常分类；新增 17 项回归，双配置各 2838 通过、零构建警告/错误。[修复后证据](verification/IMP-30-hardening/README.md)保留最新候选和回退结果。可见窗口验收仍未完成，不批准分发。以下为历史记录。
 
@@ -117,6 +120,6 @@
 检索先使用 `git ls-files` 建立范围；未递归枚举根目录，未审查 `.git`、`bin`、`obj`、`.vs`、`publish-*`、`backups`、`.tmp.*` 等生成内容。415 个跟踪的 C#/XAML/项目文件构成检索范围，约 46,249 非空文本行；采用全范围静态检索和关键路径精读，并非宣称逐行人工核验全部文件。
 
 UI 结论基于 XAML、绑定和调用代码；未进行实时窗口截图、DPI 实测或性能基准。SQL 改写已运行本地 .NET 引擎验证输出，未连接 SQL Server 执行生成 SQL。详见验证记录。
-## 本地临时材料清理说明（2026-09-11）
+## 历史本地临时材料清理说明（2026-09-11，d3c92c2）
 
-本次提交排除构建产物、临时文件及原始日志。用户同时要求清理仓库临时文件；旧 `.tmp.imp30-baseline` 验证 worktree 已从 Git 登记中移除，但目录删除遇到权限错误。自动审批拒绝了后续批量及精确路径删除命令（仅返回 `blocked by policy`），因此临时清理尚未完成，不能声称本机日志已经全部删除。已归档的结构化摘要、校验值、截图、合成样例和验证脚本继续保留，历史失败记录不改写为通过。实际结果见 [提交前验证记录](verification/plan-workspace-redesign/publish-validation.json)。
+此前提交排除构建产物、临时文件及原始日志。当时用户同时要求清理仓库临时文件；旧 `.tmp.imp30-baseline` 验证 worktree 已从 Git 登记中移除，但目录删除遇到权限错误。自动审批拒绝了后续批量及精确路径删除命令（仅返回 `blocked by policy`），因此当时的临时清理未完成，不能将该阶段写成本机日志全部删除。已归档的结构化摘要、校验值、截图、合成样例和验证脚本继续保留，历史失败记录不改写为通过。历史结果见[publish-validation.json](verification/plan-workspace-redesign/publish-validation.json)；本轮材料与验证状态分别由[验证入口](verification/plan-workspace-redesign/README.md)及[readable-first-validation.json](verification/plan-workspace-redesign/readable-first-validation.json)登记。
