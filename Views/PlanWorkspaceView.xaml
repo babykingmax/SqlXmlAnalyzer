@@ -275,6 +275,25 @@
                             </StackPanel>
                         </ScrollViewer>
                     </TabItem>
+                    <TabItem x:Name="OfflineFactsTab" Header="离线事实">
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="参数等待与变体事实">
+                            <StackPanel Margin="12,6,12,12">
+                                <TextBlock Text="参数事实" Style="{StaticResource DetailHeading}"/>
+                                <TextBlock Text="{Binding PlanWorkspace.ParameterFactsSummary, Mode=OneWay}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                <ItemsControl ItemsSource="{Binding PlanWorkspace.ParameterFacts, Mode=OneWay}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,5"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="110" VerticalScrollBarVisibility="Auto"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                <TextBlock Text="等待事实" Style="{StaticResource DetailHeading}"/>
+                                <TextBlock Text="{Binding PlanWorkspace.WaitFactsSummary, Mode=OneWay}" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                <ItemsControl ItemsSource="{Binding PlanWorkspace.WaitFacts, Mode=OneWay}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,5"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Value}" TextWrapping="Wrap"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                <TextBlock Text="计划变体关系" Style="{StaticResource DetailHeading}"/>
+                                <TextBlock Text="{Binding PlanWorkspace.VariantRelationshipSummary, Mode=OneWay}" TextWrapping="Wrap"/>
+                                <StackPanel Visibility="{Binding PlanWorkspace.HasVariantNavigation, Converter={StaticResource BoolToVisibilityConverter}}" Margin="0,8">
+                                    <TextBlock Text="浏览已导入的多计划证据（关联未核验）" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    <ComboBox x:Name="VariantNavigationSelector" ItemsSource="{Binding PlanWorkspace.VariantNavigationChoices}" SelectedItem="{Binding PlanWorkspace.SelectedVariantNavigation, Mode=TwoWay}" DisplayMemberPath="DisplayName" AutomationProperties.Name="浏览计划变体证据" ToolTip="复用当前计划图；不会仅凭 SQL 或 query_hash 合并父子关系。"/>
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding PlanWorkspace.VariantFacts, Mode=OneWay}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,5"><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBox Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" MaxHeight="160" VerticalScrollBarVisibility="Auto"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </TabItem>
                     <TabItem x:Name="AllPropertiesTab" Header="全部属性">
                         <DataGrid x:Name="PlanPropertiesGrid" GridLinesVisibility="Horizontal">
                             <DataGrid.GroupStyle><GroupStyle><GroupStyle.ContainerStyle><Style TargetType="GroupItem"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="GroupItem"><Expander IsExpanded="True" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"><Expander.Header><TextBlock Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" Margin="0,4"/></Expander.Header><ItemsPresenter/></Expander></ControlTemplate></Setter.Value></Setter></Style></GroupStyle.ContainerStyle></GroupStyle></DataGrid.GroupStyle>

@@ -127,7 +127,7 @@ public sealed class DeadlockParallelGeometryTests
             Logger.Flush();
             Logger.Shutdown();
             string log = File.ReadAllText(path);
-            log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("[INFO]");
+            log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("[INFO]");
 #if DEBUG
             log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

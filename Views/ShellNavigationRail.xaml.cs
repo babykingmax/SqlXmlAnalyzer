@@ -8,6 +8,8 @@ namespace SqlXmlAnalyzer.Views
         public ShellNavigationRail()
         {
             InitializeComponent();
+            CollectionEntry.Visibility = Core.Configuration.EnhancementAvailability.Current.CollectionEnabled ? Visibility.Visible : Visibility.Collapsed;
+            ExperimentEntry.Visibility = Core.Configuration.EnhancementAvailability.Current.ExperimentsEnabled ? Visibility.Visible : Visibility.Collapsed;
         }
 
         public bool IsThemeToggleChecked => ThemeToggle.IsChecked == true;
@@ -23,6 +25,10 @@ namespace SqlXmlAnalyzer.Views
         public event RoutedEventHandler? ThemeToggled;
         public event RoutedEventHandler? AboutClicked;
         public event RoutedEventHandler? RuleConfigurationClicked;
+        public event RoutedEventHandler? DatabaseEvidenceClicked;
+        public event RoutedEventHandler? ExperimentClicked;
+        private void OnExperimentClick(object sender, RoutedEventArgs e) => ExperimentClicked?.Invoke(this, e);
+        private void OnDatabaseEvidenceClick(object sender, RoutedEventArgs e) => DatabaseEvidenceClicked?.Invoke(this, e);
 
         private void OnRuleConfigurationClick(object sender, RoutedEventArgs e) => RuleConfigurationClicked?.Invoke(this, e);
 

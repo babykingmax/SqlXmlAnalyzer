@@ -42,9 +42,9 @@ public sealed class WorkspaceInteractionDiagnosticTests : IDisposable
         }
         finally { Logger.Shutdown(); }
         string log = File.ReadAllText(path);
-        log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]");
+        log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
-        log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
+        log.Should().Contain("[DEBUG]").And.NotContain("[WARN]");
 #else
         log.Should().NotContain("[DEBUG]").And.NotContain("[WARN]").And.NotContain("[INFO]");
 #endif

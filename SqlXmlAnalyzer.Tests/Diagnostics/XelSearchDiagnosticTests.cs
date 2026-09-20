@@ -56,7 +56,7 @@ public sealed class XelSearchDiagnosticTests : IDisposable
         output.ToString().Should().BeEmpty();
         foreach (string log in new[] { error.ToString(), File.ReadAllText(path) })
         {
-            log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("search-marker").And.NotContain("Sales.dbo.Orders").And.NotContain("sensitive-source.xel");
+            log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("search-marker").And.NotContain("Sales.dbo.Orders").And.NotContain("sensitive-source.xel");
 #if DEBUG
             log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

@@ -38,7 +38,9 @@ public sealed class DiagnosticPackageBuilder(IUnexpectedErrorReporter? unexpecte
             void Missing(string code, string description) => missing.Add(new { Code = code, Description = description });
             string? Field(string name) => report?.Metadata.FirstOrDefault(f => f.Name == name)?.Value;
             var analysisRules = ReadAnalysisConfiguration(report);
-            string? analysisFingerprint = analysisRules == null ? null : RuleConfigurationDocument.ComputeFingerprint(analysisRules);
+            var analysisThresholds = analysisRules != null && Field("WaitThresholds") is { } thresholdJson
+                ? JsonSerializer.Deserialize<WaitDiagnosticThresholds>(thresholdJson) : WaitDiagnosticThresholds.Default;
+            string? analysisFingerprint = analysisRules == null ? null : RuleConfigurationDocument.ComputeFingerprint(analysisRules, analysisThresholds);
             var currentRules = activeConfiguration == null ? null : RuleMetadataCatalog.RegisteredRuleIds
                 .OrderBy(id => id, StringComparer.Ordinal).Select(activeConfiguration.Get).ToArray();
             if (report == null) Missing("ANALYSIS_SNAPSHOT_UNAVAILABLE", "没有可用的所选语句/事件分析快照；包仅描述本地环境与会话状态。");

@@ -75,7 +75,7 @@ public sealed class SqlSemanticDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (string text in new[] { File.ReadAllText(log), stderr.ToString() })
         {
-            text.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("SyntheticPrivateIMP19");
+            text.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("SyntheticPrivateIMP19");
 #if DEBUG
             text.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

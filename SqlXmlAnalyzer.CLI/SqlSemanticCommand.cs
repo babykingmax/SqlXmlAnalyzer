@@ -129,7 +129,7 @@ internal static class SqlSemanticCommand
 
     internal static RewriteReview BuildReview(string source, IReadOnlyList<string> selected,
         string? planPath, string? configPath, int maxPasses, DocumentReadOptions? readOptions = null,
-        CancellationToken token = default)
+        CancellationToken token = default, SqlXmlAnalyzer.Core.Abstractions.IRefactoringEngine? engine = null)
     {
         var report = new AnalysisReport([]);
         if (planPath != null)
@@ -140,7 +140,7 @@ internal static class SqlSemanticCommand
             if (!report.IsSuccess || report.Diagnostics?.HasFailures == true)
                 throw new InvalidDataException($"计划诊断未完成，无法重建审核提案：{report.AnalysisErrorMessage ?? report.InputErrorMessage}");
         }
-        var engine = new SqlRefactoringEngine([new ConstantFoldingRefactorRule(), new IsNullComparisonRefactorRule(),
+        engine ??= new SqlRefactoringEngine([new ConstantFoldingRefactorRule(), new IsNullComparisonRefactorRule(),
             new LeftOrSubstringRefactorRule(), new TrimRefactorRule(), new ImplicitConversionRefactorRule(),
             new SubqueryToJoinRule(), new ExistsToJoinRule(), new TableVariableRefactorRule(), new ScalarSubqueryToJoinRule()],
             new DefaultRuleFilter(), NullLogger<SqlRefactoringEngine>.Instance);

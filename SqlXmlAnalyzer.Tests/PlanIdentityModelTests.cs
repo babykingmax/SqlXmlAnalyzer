@@ -215,7 +215,7 @@ public sealed class PlanIdentityModelTests : IDisposable
         new InputRecognitionService().Parse("<unrelated/>");
         Logger.Shutdown();
         string text = File.ReadAllText(log);
-        text.Should().Contain("[ERROR]").And.Contain("[CRITICAL]");
+        text.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
         text.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

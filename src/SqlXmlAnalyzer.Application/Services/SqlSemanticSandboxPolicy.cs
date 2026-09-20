@@ -63,7 +63,7 @@ public static class SqlSemanticSandboxPolicy
             var readOnly = new ReadOnlyObserver();
             script.Accept(readOnly);
             if (readOnly.Unsupported)
-                throw new InvalidDataException("ObserverReadOnly: ObserveSql 只支持只读 SELECT；禁止写入、SELECT INTO、变量赋值和事务/控制语句。清理由验证器负责。");
+                throw new InvalidDataException("ObserverReadOnly: 观察脚本仅支持只读查询；禁止写入、新建表、变量赋值和事务/控制语句。清理由验证器负责。");
         }
         return script.Batches.Select(batch => sql.Substring(batch.StartOffset, batch.FragmentLength)).ToImmutableArray();
     }

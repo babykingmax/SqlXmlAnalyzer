@@ -74,7 +74,7 @@ if ($Case -eq 'restore-entrypoint') {
     . (Join-Path $PSScriptRoot '../IMP-29/AcceptanceEvidence.ps1')
     Assert-AcceptanceDump $CoreAssembly (Join-Path $dumps[0].FullName 'process.dmp')
     $log = Get-Content -LiteralPath (Join-Path $logs 'release.log') -Raw
-    if ($log -notmatch '\[CRITICAL\]' -or $log -notmatch '\[ERROR\]') { throw 'Required errors missing.' }
+    if ($log -match '\[CRITICAL\]' -or $log -notmatch '\[ERROR\]') { throw 'Isolated operation failure must be Error, not process-fatal.' }
     if ([SqlXmlAnalyzer.Logger]::IsDebugMode) { if ($log -notmatch '\[DEBUG\]' -or $log -notmatch '\[WARN\]') { throw 'Debug log missing.' } }
     elseif ($log -match '\[(DEBUG|WARN|INFO|VERBOSE)\]') { throw 'Release log leakage.' }
 } elseif ($Case -like 'capture-*') {

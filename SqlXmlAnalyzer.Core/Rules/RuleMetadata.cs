@@ -63,7 +63,7 @@ namespace SqlXmlAnalyzer.Core.Rules
             {
                 ["RULE_001_IMPLICIT_CONV"] = new(RuleCategory.ImplicitConversion, RuleScope.Operator, "Warning"),
                 ["RULE_002_KEY_LOOKUP"] = new(RuleCategory.KeyLookup, RuleScope.Operator, "Warning"),
-                ["RULE_003_PARAM_SNIFFING"] = new(RuleCategory.ParameterSensitivity, RuleScope.QueryPlan, "Warning", "2.0.0"),
+                ["RULE_003_PARAM_SNIFFING"] = new(RuleCategory.ParameterSensitivity, RuleScope.QueryPlan, "Info", "3.0.0"),
                 ["RULE_004_ESTIMATE_MISMATCH"] = new(RuleCategory.Cardinality, RuleScope.Operator, "Warning", "2.0.0"),
                 ["RULE_006_RESIDUAL_PREDICATE"] = new(RuleCategory.ResidualPredicate, RuleScope.Operator, "Info", "2.0.0"),
                 ["RULE_008_SPILL_DETECTION"] = new(RuleCategory.Memory, RuleScope.Operator, "Warning"),
@@ -82,10 +82,10 @@ namespace SqlXmlAnalyzer.Core.Rules
                 ["RULE_022_HIGH_COST_OP"] = new(RuleCategory.HighCost, RuleScope.Plan, "Warning"),
                 ["RULE_023_RUNNING_TOTAL_PATTERN"] = new(RuleCategory.AntiPattern, RuleScope.Statement, "Critical"),
                 ["RULE_024_SCALAR_SUBQUERY_PATTERN"] = new(RuleCategory.AntiPattern, RuleScope.Statement, "Warning", "2.0.0"),
-                ["RULE_025_QUERY_REWRITE"] = new(RuleCategory.QueryRewrite, RuleScope.Plan, "Warning"),
+                ["RULE_025_QUERY_REWRITE"] = new(RuleCategory.QueryRewrite, RuleScope.Plan, "Warning", "2.0.0"),
                 ["RULE_026_IMPLICIT_CONV_DOC"] = new(RuleCategory.ImplicitConversion, RuleScope.Plan, "Warning"),
-                ["RULE_027_PARAM_SNIFFING_DOC"] = new(RuleCategory.ParameterSensitivity, RuleScope.Plan, "Warning"),
-                ["RULE_028_STATS_USAGE"] = new(RuleCategory.ParameterSensitivity, RuleScope.QueryPlan, "Warning", "2.0.0"),
+                ["RULE_027_PARAM_SNIFFING_DOC"] = new(RuleCategory.ParameterSensitivity, RuleScope.QueryPlan, "Info", "2.0.0"),
+                ["RULE_028_STATS_USAGE"] = new(RuleCategory.ParameterSensitivity, RuleScope.QueryPlan, "Info", "3.0.0"),
                 ["RULE_029_MEMORY_GRANT_DOC"] = new(RuleCategory.Memory, RuleScope.QueryPlan, "Warning", "2.0.0"),
                 ["RULE_030_CARDINALITY_ERROR"] = new(RuleCategory.Cardinality, RuleScope.Operator, "Warning", "2.0.0"),
                 ["RULE_031_KEY_LOOKUP_OP"] = new(RuleCategory.KeyLookup, RuleScope.Operator, "Warning"),
@@ -93,8 +93,8 @@ namespace SqlXmlAnalyzer.Core.Rules
                 ["RULE_033_THREAD_SKEW"] = new(RuleCategory.Parallelism, RuleScope.Operator, "Warning"),
                 ["RULE_034_RESIDUAL_PRED_OP"] = new(RuleCategory.ResidualPredicate, RuleScope.Operator, "Warning", "2.0.0"),
                 ["RULE_035_SARGABLE_INDEX_RECOMMENDATION"] = new(RuleCategory.MissingIndex, RuleScope.Statement, "Warning", "2.1.1"),
-                ["RULE_036_WAIT_STATS"] = new(RuleCategory.WaitStats, RuleScope.Plan, "Warning"),
-                ["RULE_037_RESOURCE_SEMAPHORE"] = new(RuleCategory.ResourceSemaphore, RuleScope.Plan, "Critical")
+                ["RULE_036_WAIT_STATS"] = new(RuleCategory.WaitStats, RuleScope.QueryPlan, "Info", "2.0.0"),
+                ["RULE_037_RESOURCE_SEMAPHORE"] = new(RuleCategory.ResourceSemaphore, RuleScope.QueryPlan, "Info", "2.0.0")
             };
 
         public static IReadOnlyCollection<string> RegisteredRuleIds => Definitions.Keys.ToArray();
@@ -152,7 +152,7 @@ namespace SqlXmlAnalyzer.Core.Rules
                 RuleCategory.Memory => "6. 内存预估与溢出落盘 (Memory Spills)",
                 RuleCategory.Parallelism => "7. 并行数据倾斜瓶颈 (Thread Skew)",
                 RuleCategory.ResidualPredicate => "8. 寻址残差谓词漏洞 (Residual Predicates)",
-                RuleCategory.ParameterSensitivity => "9. 参数嗅探反模式 (Parameter Sniffing)",
+                RuleCategory.ParameterSensitivity => "9. 参数与统计证据 (Parameter Sensitivity)",
                 RuleCategory.TableScan => "10. 宽表全扫描风险 (Table Scan)",
                 RuleCategory.UdfAndTableVariable => "11. 表变量与 TVF 黑洞 (UDF Bombs)",
                 RuleCategory.WaitStats => "12. 引擎资源等待统计 (Wait Stats)",

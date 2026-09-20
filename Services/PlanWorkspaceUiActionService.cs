@@ -134,6 +134,7 @@ internal sealed class PlanWorkspaceUiActionService
         if (!continuingSelection) _renderWasPartial = _sessions.Progress.State == AnalysisOperationState.Partial;
         bool wasPartial = _renderWasPartial;
         var session = documentOwned || continuingSelection ? active! : _sessions.Begin(AnalysisDocumentKind.ExecutionPlanXml);
+        using var operationScope = SqlXmlAnalyzer.Core.Diagnostics.LogContext.Push(operationId: session.OperationId, module: "Analysis");
         if (ownsOperation) _ownedRenderRequestId = session.RequestId;
         _sessions.Report(session.RequestId, AnalysisOperationState.PreparingView);
         _renderCancellation = CancellationTokenSource.CreateLinkedTokenSource(session.Token);

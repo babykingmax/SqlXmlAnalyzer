@@ -67,9 +67,9 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
     public PlanDiagnosticReport? Report { get; private set; }
     private string? _activeConfiguration;
     public bool NeedsConfigurationReanalysis => Report != null && _activeConfiguration != null &&
-        _activeConfiguration != Configuration.RuleConfigurationDocument.ComputeFingerprint(Report.Configuration.Values);
+        _activeConfiguration != Configuration.RuleConfigurationDocument.ComputeFingerprint(Report.Configuration.Values, Report.WaitThresholds);
     public string ConfigurationStatus => Report == null ? "规则配置：尚无分析结果。" :
-        "结果配置 " + Configuration.RuleConfigurationDocument.ComputeFingerprint(Report.Configuration.Values)[..12] +
+        "结果配置 " + Configuration.RuleConfigurationDocument.ComputeFingerprint(Report.Configuration.Values, Report.WaitThresholds)[..12] +
         (NeedsConfigurationReanalysis ? "；配置已切换，需要重新分析。当前图和列表保留旧快照。" : "；图和列表使用同一配置快照。");
     public void SetActiveConfiguration(string fingerprint)
     {
@@ -106,12 +106,12 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
     public PlanBatch? SelectedBatch
     {
         get => _selectedBatch;
-        set { if (!ReferenceEquals(value, _selectedBatch) && value != null) Execute(() => SelectBatch(value)); }
+        set { if (!_selectingVariantNavigation && !ReferenceEquals(value, _selectedBatch) && value != null) Execute(() => SelectBatch(value)); }
     }
     public PlanStatementChoice? SelectedStatement
     {
         get => _selectedStatement;
-        set { if (!ReferenceEquals(value, _selectedStatement) && value != null) Execute(() => SelectStatement(value)); }
+        set { if (!_selectingVariantNavigation && !ReferenceEquals(value, _selectedStatement) && value != null) Execute(() => SelectStatement(value)); }
     }
     public PlanWorkspaceIssue? SelectedIssue
     {
@@ -177,25 +177,32 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
         });
     }
 
-    private void SelectBatch(PlanBatch batch)
+    private void SelectBatch(PlanBatch batch, PlanStatementChoice? requestedChoice = null)
     {
         if (!Batches.Contains(batch)) throw new InvalidDataException("Batch 不属于当前文档。");
-        _selectedBatch = batch;
-        Statements = batch.Statements.SelectMany(s => s.QueryPlans.Count == 0
+        var statements = batch.Statements.SelectMany(s => s.QueryPlans.Count == 0
             ? new[] { new PlanStatementChoice(s, null) }
             : s.QueryPlans.Select(q => new PlanStatementChoice(s, q))).ToArray();
+        var choice = requestedChoice == null ? statements.FirstOrDefault()
+            : statements.FirstOrDefault(s => s == requestedChoice)
+                ?? throw new InvalidDataException("Statement / QueryPlan 不属于目标 Batch。");
+        _selectedBatch = batch;
+        Statements = statements;
         _selectedStatement = null;
-        OnPropertyChanged(nameof(SelectedBatch)); OnPropertyChanged(nameof(Statements));
-        if (Statements.Count > 0) SelectStatement(Statements[0]);
+        // Apply the complete target before publishing batch/list notifications. Navigation
+        // must not load an unrelated first statement or expose the preceding batch's selection.
+        if (choice != null) SelectStatement(choice, notifySelection: false);
         else
         {
             Selection = null; Status = "所选 Batch 没有语句；未采集可展示的计划。";
             DetailsSelection = new(PlanDetailsKind.None, null);
-            _selectedIssue = null; _selectedEvidence = null; SourceTarget = null; NotifySelection();
+            _selectedIssue = null; _selectedEvidence = null; SourceTarget = null;
         }
+        OnPropertyChanged(nameof(SelectedBatch)); OnPropertyChanged(nameof(Statements));
+        NotifySelection();
     }
 
-    private void SelectStatement(PlanStatementChoice choice)
+    private void SelectStatement(PlanStatementChoice choice, bool notifySelection = true)
     {
         if (!Statements.Contains(choice)) throw new InvalidDataException("Statement / QueryPlan 不属于当前 Batch。");
         // Also validates the source revision even for statements without any RelOp.
@@ -223,7 +230,7 @@ public sealed partial class PlanWorkspaceViewModel : ObservableObject
         Selection = new(choice, operators, issues, _indexes.Where(i => i.Location != null && Includes(i.Location)).ToArray(), status);
         Status = status; _selectedIssue = null; _selectedEvidence = null; SourceTarget = null;
         DetailsSelection = new(PlanDetailsKind.Statement, choice.QueryPlan?.Location ?? choice.Statement.Location);
-        NotifySelection();
+        if (notifySelection) NotifySelection();
         Logger.Debug($"IMP20 selection applied: operators={operators.Length}, issues={issues.Length}.");
         if (operators.Length == 0 || Report == null) Logger.Warning("IMP20 selection has no operator or diagnostic evidence.");
     }

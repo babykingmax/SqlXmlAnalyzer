@@ -18,7 +18,7 @@ public sealed record DeadlockSourceTarget(DeadlockProcess? Process, LockResource
     public IReadOnlyList<string> ProcessIds { get; init; } = Array.Empty<string>();
 }
 
-public sealed class DeadlockWorkspaceViewModel : ObservableObject
+public sealed partial class DeadlockWorkspaceViewModel : ObservableObject
 {
     private readonly IUnexpectedErrorReporter _unexpectedErrors;
     private DeadlockPattern? _pattern;
@@ -54,6 +54,7 @@ public sealed class DeadlockWorkspaceViewModel : ObservableObject
             {
                 if (value != null && !Evidence.Any(e => ReferenceEquals(e, value))) throw new InvalidDataException("证据不属于当前事件的诊断。");
                 var target = value == null ? null : Resolve(value);
+                _initialSelectionPending = false;
                 _selectedEvidence = value;
                 SourceTarget = target;
                 OnPropertyChanged(nameof(SelectedEvidence)); OnPropertyChanged(nameof(SourceTarget));
@@ -65,7 +66,8 @@ public sealed class DeadlockWorkspaceViewModel : ObservableObject
     {
         if (input != null && !input.Deadlocks.Any(e => ReferenceEquals(e, selected)))
             throw new InvalidDataException("所选事件不属于当前输入。");
-        Clear(); SelectedEvent = selected;
+        Clear(); SelectedEvent = selected; _initialSelectionPending = true;
+        _sourceName = input?.Envelope?.SourceName ?? "内存 XML（未提供文件路径）";
         selected.Document.Changed += SourceChanged;
         _originalDocument = selected.OriginalElement?.Document;
         if (_originalDocument != null && !ReferenceEquals(_originalDocument, selected.Document)) _originalDocument.Changed += SourceChanged;
@@ -113,6 +115,7 @@ public sealed class DeadlockWorkspaceViewModel : ObservableObject
     {
         if (Analysis == null || !Analysis.Patterns.Any(p => ReferenceEquals(p, pattern)))
             throw new InvalidDataException("诊断不属于当前事件，请重新选择。");
+        _initialSelectionPending = false;
         _pattern = pattern; _selectedEvidence = null; SourceTarget = null;
         OnPropertyChanged(nameof(SelectedPattern));
         OnPropertyChanged(nameof(Evidence)); OnPropertyChanged(nameof(SelectedEvidence)); OnPropertyChanged(nameof(SourceTarget));
@@ -134,6 +137,7 @@ public sealed class DeadlockWorkspaceViewModel : ObservableObject
     private void SelectManualTarget(DeadlockEvidence evidence)
     {
         var target = Resolve(evidence);
+        _initialSelectionPending = false;
         _selectedEvidence = null;
         SourceTarget = target;
         // Keep the diagnostic's evidence available, but never label a manual target as that evidence.
@@ -191,7 +195,8 @@ public sealed class DeadlockWorkspaceViewModel : ObservableObject
     {
         if (SelectedEvent != null) SelectedEvent.Document.Changed -= SourceChanged;
         if (_originalDocument != null) _originalDocument.Changed -= SourceChanged;
-        _originalDocument = null; _sourceChanged = false;
+        _originalDocument = null; _sourceChanged = false; _initialSelectionPending = false;
+        _sourceName = "尚未打开文件";
         SelectedEvent = null; Analysis = null; _pattern = null; _selectedEvidence = null; SourceTarget = null; _sources.Clear(); _sourcePaths.Clear();
         Context = "尚未打开死锁事件。"; Status = "尚无等待关系证据。";
         OnPropertyChanged(nameof(SelectedEvent)); OnPropertyChanged(nameof(Analysis)); OnPropertyChanged(nameof(Context));

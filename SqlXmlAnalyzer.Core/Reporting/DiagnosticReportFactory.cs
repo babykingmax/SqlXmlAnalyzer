@@ -41,9 +41,11 @@ public static class DiagnosticReportFactory
         metadata.Add(new("InputDiagnostics", budget.Json(model.Diagnostics), "DiagnosticText"));
         if (context != null) metadata.Add(new("InputContext", context, "Metadata"));
         metadata.Add(new("Configuration", budget.Json(diagnostics.Configuration), "Configuration"));
+        metadata.Add(new("WaitThresholds", budget.Json(diagnostics.WaitThresholds), "Configuration"));
         if (!string.IsNullOrWhiteSpace(notices)) metadata.Add(new("DocumentRefactoringNotices", notices, "DiagnosticText"));
         var facts = budget.Fields();
         foreach (var s in selected) facts.Add(new(Scope(s.Location) + " SQL", s.Text ?? "N/A", "SqlText"));
+        AddOfflineFacts(facts, model, selected, queryPlan, token);
         foreach (var op in operators)
         {
             string scope = Scope(op.Location);
@@ -101,6 +103,73 @@ public static class DiagnosticReportFactory
     [new("DocumentId", envelope.DocumentId, "SourceIdentity"), new("SourceName", envelope.SourceName ?? "N/A", "Metadata"),
      new("SourceHash", envelope.SourceHash ?? "N/A", "SourceIdentity"), new("EngineBuild", envelope.EngineBuild ?? "N/A", "Metadata"),
      new("SourceSchema", envelope.SchemaVersion ?? "N/A", "Metadata"), new("CapturedAt", envelope.CapturedAt?.ToString("O") ?? "N/A", "Metadata")];
+
+    private static void AddOfflineFacts(ICollection<ReportField> output, PlanDocument model, IReadOnlyList<PlanStatement> selected,
+        PlanQueryPlanKey? queryPlan, CancellationToken token)
+    {
+        var queryReader = new PlanQueryFactsService();
+        var variantReader = new PlanVariantFactsService();
+        foreach (var statement in selected)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var plan in statement.QueryPlans.Where(p => queryPlan == null || p.Key == queryPlan))
+            {
+                var query = queryReader.Read(model, plan, token);
+                string scope = Scope(plan.Location);
+                output.Add(new(scope + "/Parameters/State", query.Parameters.Count == 0 ? "Missing" : "Collected"));
+                int parameterIndex = 0;
+                foreach (var parameter in query.Parameters)
+                {
+                    token.ThrowIfCancellationRequested();
+                    string prefix = scope + $"/Parameters[{++parameterIndex}]";
+                    output.Add(new(prefix + "/Name", parameter.Name ?? "N/A", "DiagnosticText"));
+                    output.Add(new(prefix + "/IdentityState", parameter.IdentityState.ToString()));
+                    output.Add(new(prefix + "/DataType", parameter.DataType ?? "N/A", "DiagnosticText"));
+                    output.Add(new(prefix + "/CompiledValue", parameter.CompiledValue.RawValue ?? "N/A", "DiagnosticText"));
+                    output.Add(new(prefix + "/CompiledState", parameter.CompiledValue.State.ToString()));
+                    output.Add(new(prefix + "/RuntimeValue", parameter.RuntimeValue.RawValue ?? "N/A", "DiagnosticText"));
+                    output.Add(new(prefix + "/RuntimeState", parameter.RuntimeValue.State.ToString()));
+                    output.Add(new(prefix + "/Comparison", parameter.Comparison.ToString()));
+                }
+                output.Add(new(scope + "/Waits/State", query.Waits.Count == 0 ? "Missing" : "Collected"));
+                if (query.Waits.Count > 0) output.Add(new(scope + "/Waits/Scope", "QueryPlan：工作线程等待可能重叠；不是耗时百分比或服务器整体等待。"));
+                int waitIndex = 0;
+                foreach (var wait in query.Waits)
+                {
+                    token.ThrowIfCancellationRequested();
+                    string prefix = scope + $"/Waits[{++waitIndex}]";
+                    output.Add(new(prefix + "/WaitType", wait.WaitType ?? "N/A", "DiagnosticText"));
+                    output.Add(new(prefix + "/Milliseconds", wait.TotalMilliseconds.Display()));
+                    output.Add(new(prefix + "/MillisecondsState", wait.TotalMilliseconds.State.ToString()));
+                    output.Add(new(prefix + "/WaitCount", wait.WaitCount.Display()));
+                    output.Add(new(prefix + "/WaitCountState", wait.WaitCount.State.ToString()));
+                }
+            }
+            var source = model.GetStatementSource(statement.Key);
+            if (source == null) continue;
+            var variant = variantReader.Read(source, source.Name.Namespace, statement.Location, token);
+            if (variant == null) continue;
+            string variantScope = Scope(statement.Location) + "/Variant";
+            output.Add(new(variantScope + "/Role", variant.Role.ToString()));
+            output.Add(new(variantScope + "/Feature", variant.Feature.ToString()));
+            output.Add(new(variantScope + "/QueryVariantId", variant.QueryVariantId?.ToString(CultureInfo.InvariantCulture) ?? "N/A", "SourceIdentity"));
+            output.Add(new(variantScope + "/ObjectId", variant.ObjectId?.ToString(CultureInfo.InvariantCulture) ?? "N/A", "SourceIdentity"));
+            output.Add(new(variantScope + "/Requirements", variant.Requirements));
+            var relationship = PlanVariantRelationshipIndex.Build(new[] { variant }, cancellationToken: token).Relationships.Single();
+            output.Add(new(variantScope + "/RelationshipState", relationship.State.ToString()));
+            output.Add(new(variantScope + "/Relationship", relationship.Summary));
+            int predicateIndex = 0;
+            foreach (var predicate in variant.Predicates)
+            {
+                token.ThrowIfCancellationRequested();
+                string prefix = variantScope + $"/Predicates[{++predicateIndex}]";
+                output.Add(new(prefix + "/Kind", predicate.Kind));
+                output.Add(new(prefix + "/Expression", predicate.Expression ?? "N/A", "DiagnosticText"));
+                output.Add(new(prefix + "/LowBoundary", predicate.LowBoundary ?? "N/A", "DiagnosticText"));
+                output.Add(new(prefix + "/HighBoundary", predicate.HighBoundary ?? "N/A", "DiagnosticText"));
+            }
+        }
+    }
 
     private static void AddFacts(ICollection<ReportField> output, string path, JsonElement value, bool dictionary = false)
     {

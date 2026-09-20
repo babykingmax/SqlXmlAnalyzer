@@ -1,0 +1,65 @@
+using System.Reflection;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json;
+
+// Runs inside the actual self-contained executable, before Main. Not interactive UI acceptance.
+public static class StartupHook
+{
+    public static void Initialize()
+    {
+        string? output = Environment.GetEnvironmentVariable("G5_PROBE_RESULT");
+        if (output == null) return;
+        int code = Run(() => Verify(output), Path.GetDirectoryName(Path.GetFullPath(output))!);
+        // Exit only after ReleaseOperation has flushed/shut down the logger.
+        Environment.Exit(code);
+    }
+
+    internal static int Run(Action action, string diagnosticsDirectory)
+    {
+        try
+        {
+            var core = Assembly.Load("SqlXmlAnalyzer.Core");
+            var boundary = core.GetType("SqlXmlAnalyzer.Core.Release.ReleaseOperation", true)!;
+            return (int)boundary.GetMethod("Run")!.Invoke(null, [action, diagnosticsDirectory, null])!;
+        }
+        catch (Exception ex)
+        {
+            // Core may itself be unavailable. Never invent a dump or expose raw input.
+            Console.Error.WriteLine("[ERROR] G5_COMPATIBILITY_DIAGNOSTICS_UNAVAILABLE " + ex.GetType().Name);
+            return 1;
+        }
+    }
+
+    private static void Verify(string output)
+    {
+        string archive = Environment.GetEnvironmentVariable("G5_ARCHIVE")!;
+        string before = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive)));
+        var app = Assembly.Load("SqlXmlAnalyzer");
+        var service = app.GetType("SqlXmlAnalyzer.Core.Services.TuningSessionService", true)!;
+        bool rejected = false;
+        try { service.GetMethod("Load", [typeof(string)])!.Invoke(Activator.CreateInstance(service), [archive]); }
+        catch (TargetInvocationException ex) when (ex.InnerException is System.Xml.XmlException or InvalidDataException) { rejected = true; }
+        if (!rejected) throw new InvalidDataException("New archive was accepted as a legacy session.");
+        bool candidate = Environment.GetEnvironmentVariable("G5_CANDIDATE") == "1";
+        if (candidate)
+        {
+            var layer = Assembly.Load("SqlXmlAnalyzer.Application");
+            var loader = layer.GetType("SqlXmlAnalyzer.Application.Experiments.ExperimentArchive", true)!;
+            var task = (Task)loader.GetMethod("LoadAsync")!.Invoke(null, [archive, CancellationToken.None])!;
+            task.GetAwaiter().GetResult();
+            var core = Assembly.Load("SqlXmlAnalyzer.Core");
+            var settings = core.GetType("SqlXmlAnalyzer.Core.Configuration.EnhancementAvailability", true)!;
+            var current = settings.GetProperty("Current")!.GetValue(null)!;
+            if ((bool)settings.GetProperty("CollectionEnabled")!.GetValue(current)! || (bool)settings.GetProperty("ExperimentsEnabled")!.GetValue(current)!)
+                throw new InvalidDataException("Disabled online entries remain enabled.");
+        }
+        string after = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(archive)));
+        if (before != after) throw new InvalidDataException("Compatibility check modified the archive.");
+        using var file = new FileStream(output, FileMode.CreateNew, FileAccess.Write);
+        JsonSerializer.Serialize(file, new { Passed = true, Candidate = candidate, NewArchiveRejectedAsLegacySession = rejected,
+            CandidateArchiveReaderAndDisableSwitchesVerified = candidate, ArchiveSha256 = after, Executable = Environment.ProcessPath,
+            Scope = "Startup hook in actual published GUI; no window interaction or database execution" });
+        file.Flush(true);
+    }
+}

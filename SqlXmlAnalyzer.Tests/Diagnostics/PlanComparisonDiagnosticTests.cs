@@ -72,7 +72,7 @@ public sealed class PlanComparisonDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (string output in new[] { File.ReadAllText(path), stderr.ToString() })
         {
-            output.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("secret_table").And.NotContain("secret_value");
+            output.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("secret_table").And.NotContain("secret_value");
 #if DEBUG
             output.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

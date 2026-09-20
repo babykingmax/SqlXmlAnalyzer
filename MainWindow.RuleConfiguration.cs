@@ -55,6 +55,7 @@ public partial class MainWindow
         var source = ViewModel.CurrentPlanSource ?? throw new InvalidDataException("请先打开并完成执行计划分析。");
         var previousReport = ViewModel.PlanWorkspace.Report;
         var session = _analysisSessions.Begin(Core.Services.AnalysisDocumentKind.ExecutionPlanXml);
+        using var operationScope = SqlXmlAnalyzer.Core.Diagnostics.LogContext.Push(operationId: session.OperationId, module: "Analysis");
         using var registration = cancellationToken.Register(() => _analysisSessions.Cancel(session.RequestId));
         await _documentAnalysisUiActionService.AnalyzeExecutionPlanDocumentAsync(source.Document,
             source.FilePath, session.RequestId, session.Token, source.Input);

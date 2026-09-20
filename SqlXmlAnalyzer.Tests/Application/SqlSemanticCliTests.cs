@@ -4,6 +4,11 @@ using FluentAssertions;
 using SqlXmlAnalyzer.CLI;
 using SqlXmlAnalyzer.Application.Models;
 using SqlXmlAnalyzer.Application.Services;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.SqlServer.TransactSql.ScriptDom;
+using SqlXmlAnalyzer.Core;
+using SqlXmlAnalyzer.Core.Abstractions;
+using SqlXmlAnalyzer.Refactoring;
 
 namespace SqlXmlAnalyzer.Tests.Application;
 
@@ -116,16 +121,38 @@ public sealed class SqlSemanticCliTests : IDisposable
     [Fact]
     public void Replay_PreservesSelectionsBeyondTheDefaultPassLimit()
     {
-        string source = "SELECT a.Id FROM dbo.A a WHERE " + string.Join(" AND ", Enumerable.Range(1, 6)
-            .Select(i => $"EXISTS (SELECT 1 FROM dbo.B b{i} WHERE b{i}.Id=a.Id)")) + ";";
-        var generated = SqlSemanticCommand.BuildReview(source, [], null, null, 6);
+        // Exercise pass-limit replay independently of production rules' safety gates.
+        const string source = "SELECT 0;";
+        var engine = new SqlRefactoringEngine([new StepwiseTestRule()], new DefaultRuleFilter(),
+            NullLogger<SqlRefactoringEngine>.Instance);
+        var generated = SqlSemanticCommand.BuildReview(source, [], null, null, 6, engine: engine);
         generated.Proposals.Length.Should().Be(6);
         var ids = generated.Proposals.Select(p => p.Id).ToArray();
-        var selected = SqlSemanticCommand.BuildReview(source, ids, null, null, 6);
+        var selected = SqlSemanticCommand.BuildReview(source, ids, null, null, 6, engine: engine);
         selected.Proposals.Should().OnlyContain(p => p.IsSelected);
-        selected.PreviewSql.Should().NotContain("EXISTS");
-        Action wrongLimit = () => SqlSemanticCommand.BuildReview(source, ids, null, null, 5);
+        selected.PreviewSql.Should().Contain("SELECT 6");
+        Action wrongLimit = () => SqlSemanticCommand.BuildReview(source, ids, null, null, 5, engine: engine);
         wrongLimit.Should().Throw<InvalidDataException>().WithMessage("*--max-passes*");
+    }
+
+    private sealed class StepwiseTestRule : ISqlRefactorRule
+    {
+        public string RuleId => "TEST_STEPWISE_REPLAY";
+        public string Name => "Stepwise test projection";
+        public string Description => Name;
+        public int Priority => 1;
+        public bool CanApply(TSqlFragment fragment, RefactorContext context) => true;
+        public RuleResult Apply(TSqlFragment fragment, RefactorContext context)
+        {
+            fragment.Accept(new IncrementVisitor());
+            return new(fragment, true, "Advance one test pass");
+        }
+        private sealed class IncrementVisitor : TSqlFragmentVisitor
+        {
+            public override void ExplicitVisit(IntegerLiteral node) =>
+                node.Value = (int.Parse(node.Value, System.Globalization.CultureInfo.InvariantCulture) + 1)
+                    .ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
     }
 
     [Fact]

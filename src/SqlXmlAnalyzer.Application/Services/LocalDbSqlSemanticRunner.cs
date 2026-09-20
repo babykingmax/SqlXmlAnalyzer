@@ -256,8 +256,10 @@ public sealed class LocalDbSqlSemanticRunner(IUnexpectedErrorReporter? unexpecte
     {
         if (exception is SqlException sql)
         {
-            Logger.Error($"{operation}: SQL Server error {sql.Number}。");
-            return $"数据库连接、执行或超时失败（SQL 错误 {sql.Number}）。";
+            var failure = SqlFailurePolicy.Classify(sql.Number);
+            Logger.Event(LogLevel.Error, failure.Code, $"{LogContext.Identifier(operation)}: SQL Server error {sql.Number}。");
+            if (failure.RequiresDump) diagnostics.Add(ExceptionPolicy.Capture(exception, operation, _unexpectedErrors));
+            return $"{failure.Code}：{failure.SafeMessage}（SQL 错误 {sql.Number}）。";
         }
         if (ExceptionPolicy.IsExpected(exception)) return ExceptionPolicy.Describe(exception, operation, _unexpectedErrors);
         var report = ExceptionPolicy.Capture(exception, operation, _unexpectedErrors);

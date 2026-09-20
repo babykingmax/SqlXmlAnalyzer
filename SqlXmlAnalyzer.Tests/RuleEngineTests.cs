@@ -63,7 +63,8 @@ namespace SqlXmlAnalyzer.Tests
 
             Assert.NotNull(result);
             Assert.Equal("RULE_003_PARAM_SNIFFING", result.RuleId);
-            Assert.Contains("参数嗅探", result.Title);
+            Assert.Contains("参数比较不确定", result.Title);
+            Assert.Equal("Info", result.Severity);
             Assert.Contains("'A'", result.Message);
             Assert.Contains("'B'", result.Message);
         }

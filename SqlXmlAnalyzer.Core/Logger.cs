@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Xml.Linq;
+using SqlXmlAnalyzer.Core.Diagnostics;
 
 namespace SqlXmlAnalyzer
 {
@@ -22,29 +23,26 @@ namespace SqlXmlAnalyzer
         public static bool FileLoggingEnabled { get; private set; }
         public static string? LogFilePath { get; private set; }
         public static string? CustomLogFilePath { get; private set; }
-        private static StreamWriter? _fileWriter;
+        private static LogStorage? _fileWriter;
         private static readonly object _lock = new();
         private static bool _initialized;
-        private static bool _sinkFailureReported;
+        private static int _sinkFailureReported;
 
         public static string GetDefaultLogDirectory() => Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SqlXmlAnalyzer", "log");
+            Core.Configuration.ApplicationDataPaths.Root, "log");
 
         /// <summary>Returns the active file's directory, or the default before a file is available. Does not initialize logging.</summary>
         public static string GetLogDirectory()
         {
-            lock (_lock)
-            {
-                return LogFilePath is { } path
-                    ? Path.GetDirectoryName(path)!
-                    : GetDefaultLogDirectory();
-            }
+            string? path = LogFilePath;
+            return path != null ? Path.GetDirectoryName(path)! : GetDefaultLogDirectory();
         }
 
         public static void Initialize(bool forceVerbose = false, LogLevel? logLevel = null,
-            string? customLogFilePath = null, bool enableFileLogging = true)
+            string? customLogFilePath = null, bool enableFileLogging = true, LogStorageOptions? storageOptions = null)
         {
-            lock (_lock)
+            if (!Monitor.TryEnter(_lock, 250)) { EmergencyLog.Write("LOG_INIT_LOCK_UNAVAILABLE"); return; }
+            try
             {
                 if (_initialized) return;
                 // Legacy verbose/info calls are diagnostic information and use the DEBUG tag.
@@ -56,14 +54,8 @@ namespace SqlXmlAnalyzer
                 {
                     try
                     {
-                        string path = customLogFilePath ?? Path.Combine(GetDefaultLogDirectory(),
-                            $"SqlXmlAnalyzer_{DateTime.UtcNow:yyyyMMddTHHmmssfffZ}_{Environment.ProcessId}_{Guid.NewGuid():N}.log");
-                        path = Path.GetFullPath(path);
-                        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                        var stream = new FileStream(path, customLogFilePath == null ? FileMode.CreateNew : FileMode.Append,
-                            FileAccess.Write, FileShare.Read);
-                        _fileWriter = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
-                        LogFilePath = path;
+                        _fileWriter = new LogStorage(customLogFilePath, storageOptions ?? new());
+                        LogFilePath = _fileWriter.Path;
                         FileLoggingEnabled = true;
                     }
                     catch (Exception exception)
@@ -74,6 +66,7 @@ namespace SqlXmlAnalyzer
                 }
                 _initialized = true;
             }
+            finally { Monitor.Exit(_lock); }
         }
 
         private static LogLevel Normalize(LogLevel level) => level is LogLevel.Info or LogLevel.Verbose ? LogLevel.Debug : level;
@@ -84,28 +77,64 @@ namespace SqlXmlAnalyzer
         }
         private static bool ShouldLog(LogLevel level) => IsEnabled(level);
 
-        private static void Write(LogLevel level, string message, Exception? exception = null)
+        public static void Event(LogLevel level, string eventId, string message, Exception? exception = null) =>
+            Write(level, message, exception, LogContext.Identifier(eventId));
+
+        private static void Write(LogLevel level, string message, Exception? exception = null, string? eventId = null)
         {
+            level = Normalize(level);
             if (!IsEnabled(level)) return;
-            lock (_lock)
+            string line = FormatLine(level, message, exception, eventId);
+            if (!Monitor.TryEnter(_lock, TimeSpan.FromMilliseconds(250)))
+            {
+                EmergencyLog.WriteRecord(line, "LOG_LOCK_UNAVAILABLE");
+                return;
+            }
+            try
             {
                 if (!_initialized) Initialize();
                 if (!IsEnabled(level)) return;
-                string tag = level == LogLevel.Warning ? "WARN" : level.ToString().ToUpperInvariant();
-                string line = $"[{tag}] {DateTimeOffset.Now:O} {message}";
-                if (exception != null) line += Environment.NewLine + Core.Diagnostics.ExceptionPolicy.Details(exception);
+                // Persist before touching stderr: a redirected pipe or custom writer can block forever.
+                bool persisted = false;
+                try
+                {
+                    _fileWriter?.Write(line);
+                    LogFilePath = _fileWriter?.Path;
+                    FileLoggingEnabled = _fileWriter != null;
+                    persisted = FileLoggingEnabled;
+                }
+                catch (Exception fileError)
+                {
+                    FileLoggingEnabled = false;
+                    persisted = EmergencyLog.WriteRecord(line, "LOG_FILE_WRITE_FAILED", mirror: false);
+                    ReportSinkFailure(fileError);
+                }
                 // Stdout remains exclusively available for CLI result documents, including JSON.
-                try { Console.Error.WriteLine(line); } catch (Exception outputError) { ReportSinkFailure(outputError); }
-                try { _fileWriter?.WriteLine(line); } catch (Exception fileError) { ReportSinkFailure(fileError); }
+                // Normal and emergency logging share one worker with a bounded wait and no queue.
+                if (!EmergencyLog.TryWriteStderr(line))
+                {
+                    if (!persisted) EmergencyLog.WriteRecord(line, "LOG_PRIMARY_SINKS_UNAVAILABLE", mirror: false);
+                    ReportSinkFailure(null);
+                }
             }
+            finally { Monitor.Exit(_lock); }
         }
 
-        private static void ReportSinkFailure(Exception exception)
+        private static string FormatLine(LogLevel level, string message, Exception? exception, string? eventId)
         {
-            if (_sinkFailureReported) return;
-            _sinkFailureReported = true;
-            try { Console.Error.WriteLine($"[ERROR] 日志写入失败：{exception.GetType().Name}: {exception.Message}"); }
-            catch { /* An unavailable diagnostic sink must not replace the original failure. */ }
+            string tag = level == LogLevel.Warning ? "WARN" : level.ToString().ToUpperInvariant();
+            var context = LogContext.Current;
+            string version = typeof(Logger).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion ?? "unknown";
+            string line = $"[{tag}] {DateTimeOffset.UtcNow:O} SchemaVersion=1 EventId={eventId ?? "LOG_" + tag} Version={version} PID={Environment.ProcessId} Thread={Environment.CurrentManagedThreadId} Module={context.Module} OperationId={context.OperationId:D} IncidentId={context.IncidentId:D} {SafeLogText.Clean(message)}";
+            if (exception != null) line += " Exception=" + SafeLogText.ExceptionSummary(exception);
+            return SafeLogText.Bound(line, SafeLogText.MaximumBytes - 2);
+        }
+
+        private static void ReportSinkFailure(Exception? exception)
+        {
+            if (Interlocked.Exchange(ref _sinkFailureReported, 1) != 0) return;
+            EmergencyLog.Write("LOG_SINK_FAILED", LogContext.Current.IncidentId);
         }
 
         public static void Debug(string message) => Write(LogLevel.Debug, message);
@@ -122,79 +151,12 @@ namespace SqlXmlAnalyzer
 
         public static void LogXmlElement(XElement element, string context = "", int maxDepth = 2)
         {
-            if (!ShouldLog(LogLevel.Debug) || element == null) return;
-
-            try
-            {
-                Debug($"[XML] {context} | <{element.Name.LocalName}> (ns: {element.Name.NamespaceName})");
-
-                if (element.HasAttributes)
-                {
-                    foreach (var attr in element.Attributes())
-                        Debug($"[XML]   @{attr.Name.LocalName} = \"{attr.Value}\"");
-                }
-
-                string? text = element.Value?.Trim();
-                if (!string.IsNullOrEmpty(text))
-                {
-                    string display = text.Length > 180 ? text.Substring(0, 180) + "..." : text;
-                    Debug($"[XML]   文本: {display}");
-                }
-
-                if (maxDepth > 0 && element.HasElements)
-                {
-                    foreach (var child in element.Elements())
-                        LogXmlElement(child, $"{context}/{element.Name.LocalName}", maxDepth - 1);
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug($"[XML] 解析出错: {ex.Message}");
-            }
+            if (ShouldLog(LogLevel.Debug) && element != null)
+                Event(LogLevel.Debug, "XML_STRUCTURE", $"XML element={LogContext.Identifier(element.Name.LocalName)} attributes={element.Attributes().Count()} children={element.Elements().Count()}");
         }
 
-        public static void LogRelOpDetails(XElement relOp, string title = "RelOp 详情")
-        {
-            if (!ShouldLog(LogLevel.Debug) || relOp == null) return;
-
-            Debug($"[XML] ========== {title} ==========");
-            foreach (var attr in relOp.Attributes())
-                Debug($"[XML]   {attr.Name.LocalName}: {attr.Value}");
-
-            var obj = relOp.Descendants().FirstOrDefault(e => e.Name.LocalName == "Object");
-            if (obj != null)
-            {
-                Debug("[XML]   关联对象:");
-                foreach (var attr in obj.Attributes())
-                    Debug($"[XML]     {attr.Name.LocalName}: {attr.Value}");
-            }
-            Debug("[XML] ========================================");
-        }
-
-        public static void LogMissingIndex(XElement missingIndexGroup, string context = "")
-        {
-            if (!ShouldLog(LogLevel.Debug) || missingIndexGroup == null) return;
-
-            Debug($"[XML] {context} MissingIndexGroup Impact={missingIndexGroup.Attribute("Impact")?.Value}");
-
-            var ns = missingIndexGroup.GetDefaultNamespace();
-            var mi = missingIndexGroup.Element(ns + "MissingIndex") ?? missingIndexGroup.Element("MissingIndex");
-            if (mi != null)
-            {
-                Debug($"[XML]   表: {mi.Attribute("Database")?.Value}.{mi.Attribute("Schema")?.Value}.{mi.Attribute("Table")?.Value}");
-
-                foreach (var cg in mi.Elements())
-                {
-                    if (cg.Name.LocalName == "ColumnGroup")
-                    {
-                        var usage = cg.Attribute("Usage")?.Value;
-                        var cols = string.Join(", ", cg.Elements().Select(c => c.Attribute("Name")?.Value));
-                        Debug($"[XML]   {usage} 列: {cols}");
-                    }
-                }
-            }
-        }
-
+        public static void LogRelOpDetails(XElement relOp, string title = "RelOp 详情") => LogXmlElement(relOp);
+        public static void LogMissingIndex(XElement missingIndexGroup, string context = "") => LogXmlElement(missingIndexGroup);
         // ==================== 工具方法 ====================
 
         public static void DebugSection(string title)
@@ -205,15 +167,19 @@ namespace SqlXmlAnalyzer
 
         public static void Flush()
         {
-            lock (_lock)
+            if (!Monitor.TryEnter(_lock, 250)) { EmergencyLog.Write("LOG_FLUSH_LOCK_UNAVAILABLE"); return; }
+            try
             {
                 try { _fileWriter?.Flush(); } catch (Exception exception) { ReportSinkFailure(exception); }
+                EmergencyLog.FlushStderr();
             }
+            finally { Monitor.Exit(_lock); }
         }
 
         public static void Shutdown()
         {
-            lock (_lock)
+            if (!Monitor.TryEnter(_lock, 250)) { EmergencyLog.Write("LOG_CLOSE_LOCK_UNAVAILABLE"); return; }
+            try
             {
                 try { _fileWriter?.Dispose(); } catch (Exception exception) { ReportSinkFailure(exception); }
                 _fileWriter = null;
@@ -222,8 +188,10 @@ namespace SqlXmlAnalyzer
                 CustomLogFilePath = null;
                 MinimumLogLevel = IsDebugMode ? LogLevel.Debug : LogLevel.Error;
                 _initialized = false;
-                _sinkFailureReported = false;
+                Volatile.Write(ref _sinkFailureReported, 0);
+                EmergencyLog.FlushStderr();
             }
+            finally { Monitor.Exit(_lock); }
         }
 
         public static LogLevel ParseLogLevel(string? value) => value?.Trim().ToLowerInvariant() switch

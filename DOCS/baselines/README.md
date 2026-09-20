@@ -2,6 +2,8 @@
 
 本目录保存实施步骤的可重复采集工具及独立运行记录。当前 IMP-01 已完成；说明见 [IMP-01 基线冻结与模块边界](../IMP-01基线冻结与模块边界.md)。
 
+2026-09-19 增强阶段的 G0 已另行完成，见 [G0 基线冻结](../调优能力增强G0基线冻结-2026-09-19.md)。使用 `Capture-EnhancementBaseline.ps1` 分别采集 Debug／Release，再以 `Test-EnhancementBaseline.ps1 -RunDirectory <目录>` 校验。G0 包含旧会话／JSON 兼容夹具、真实 CLI 输出和压缩 TRX，历史 IMP-01 工具及记录保持不变。
+
 ## 当前基线
 
 | 编号 | 环境 | 构建 / 测试 | 证据 |

@@ -59,7 +59,7 @@ public sealed class AnalysisOperationDiagnosticTests : IDisposable
         }
         finally { Logger.Shutdown(); }
         string log = File.ReadAllText(path);
-        log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]");
+        log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
         log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

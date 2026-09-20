@@ -83,7 +83,7 @@ public sealed class RewriteProposalDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (string output in new[] { File.ReadAllText(path), stderr.ToString() })
         {
-            output.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("PrivateUsers").And.NotContain("N'admin'");
+            output.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("PrivateUsers").And.NotContain("N'admin'");
 #if DEBUG
             output.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

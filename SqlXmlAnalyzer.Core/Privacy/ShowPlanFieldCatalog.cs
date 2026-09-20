@@ -115,6 +115,7 @@ internal static class ShowPlanFieldCatalog
         "OutputList",
         "Parallelism",
         "ParameterList",
+        "OptionalParameterPredicate",
         "ParameterSensitivePredicate",
         "ParameterTableScan",
         "Parameterization",

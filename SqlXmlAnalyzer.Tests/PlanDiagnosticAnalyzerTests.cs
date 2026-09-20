@@ -258,15 +258,15 @@ namespace SqlXmlAnalyzer.Tests
 
 
         [Fact]
-        public void GenerateDiagnosticReport_WaitStats_ShouldReturnWarning()
+        public void GenerateDiagnosticReport_QueryPlanWaitsMeetingBothThresholds_ReturnWarnings()
         {
             string xmlContent = @"<ShowPlanXML xmlns=""http://schemas.microsoft.com/sqlserver/2004/07/showplan"">
                                     <BatchSequence><Batch><Statements>
                                     <StmtSimple StatementOptmEarlyAbortReason=""TimeOut"" StatementOptmLevel=""FULL"" StatementSubTreeCost=""60.5"">
                                     <QueryPlan CompileTime=""600"" CompileCPU=""550"">
                                         <WaitStats>
-                                            <Wait WaitType=""CXPACKET"" WaitTimeMs=""200"" />
-                                            <Wait WaitType=""RESOURCE_SEMAPHORE"" WaitTimeMs=""1200"" />
+                                            <Wait WaitType=""CXPACKET"" WaitTimeMs=""2000"" WaitCount=""20"" />
+                                            <Wait WaitType=""RESOURCE_SEMAPHORE"" WaitTimeMs=""1200"" WaitCount=""10"" />
                                         </WaitStats>
                                         <QueryTimeStats CpuTime=""40"" ElapsedTime=""100"" />
                                     </QueryPlan>
@@ -276,13 +276,43 @@ namespace SqlXmlAnalyzer.Tests
             var doc = XDocument.Parse(xmlContent);
             string report = PlanDiagnosticAnalyzer.GenerateDiagnosticReport(doc, ns);
 
-            report.Should().Contain("发现显著资源等待");
+            report.Should().Contain("查询等待事实");
             report.Should().Contain("CXPACKET");
-            report.Should().Contain("内存准入排队");
+            report.Should().Contain("内存准入等待事实");
+            var waits = PlanDiagnosticAnalyzer.AnalyzeDetailed(doc, ns).Diagnostics
+                .Where(d => d.RuleId is "RULE_036_WAIT_STATS" or "RULE_037_RESOURCE_SEMAPHORE").ToArray();
+            waits.Should().HaveCount(2).And.OnlyContain(d => d.Severity == SqlXmlAnalyzer.Core.Abstractions.IssueSeverity.Warning);
+            waits.Should().OnlyContain(d => d.Scope == RuleScope.QueryPlan && d.Location.QueryPlan != null
+                && d.Location.Operator == null && d.NodeId == null);
+            waits.Should().OnlyContain(d => d.Evidence.Any(e => e.Name == "WaitCount" && e.Value != null));
             report.Should().Contain("SQL 优化器因 [TimeOut] 提前中止");
             report.Should().Contain("编译开销较高").And.Contain("编译时间 600 毫秒 (CPU: 550 毫秒)")
                 .And.Contain("不能据此认定本次执行缓存未命中或发生重编译");
             report.Should().Contain("复杂计划编译");
+        }
+
+        [Fact]
+        public void GenerateDiagnosticReport_DocumentWaitStats_DoNotBindToTheFirstOperator()
+        {
+            var doc = XDocument.Parse($"""
+                <ShowPlanXML xmlns="{ns}">
+                  <WaitStats>
+                    <Wait WaitType="CXPACKET" WaitTimeMs="20000" WaitCount="200" />
+                    <Wait WaitType="RESOURCE_SEMAPHORE" WaitTimeMs="12000" WaitCount="100" />
+                  </WaitStats>
+                  <BatchSequence><Batch><Statements>
+                    <StmtSimple StatementText="SELECT 1"><QueryPlan><RelOp NodeId="0" PhysicalOp="Constant Scan" /></QueryPlan></StmtSimple>
+                    <StmtSimple StatementText="SELECT 2"><QueryPlan><RelOp NodeId="0" PhysicalOp="Constant Scan" /></QueryPlan></StmtSimple>
+                  </Statements></Batch></BatchSequence>
+                </ShowPlanXML>
+                """);
+            var diagnostics = PlanDiagnosticAnalyzer.AnalyzeDetailed(doc, ns);
+            diagnostics.Diagnostics.Should().NotContain(d => d.RuleId == "RULE_036_WAIT_STATS" || d.RuleId == "RULE_037_RESOURCE_SEMAPHORE");
+            diagnostics.Runs.Where(r => r.RuleId is "RULE_036_WAIT_STATS" or "RULE_037_RESOURCE_SEMAPHORE")
+                .Should().HaveCount(4).And.OnlyContain(r => r.Status == RuleRunStatus.Skipped
+                    && r.ReasonCode == "RULE_MISSING_EVIDENCE" && r.Location.QueryPlan != null && r.Location.Operator == null);
+            string report = PlanDiagnosticAnalyzer.GenerateDiagnosticReport(doc, ns);
+            report.Should().NotContain("查询等待事实").And.NotContain("内存准入等待事实");
         }
         [Fact]
         public void GenerateDiagnosticReport_WithAdvancedDiagnostics_ShouldReturnWarnings()

@@ -86,7 +86,7 @@ public sealed class ReviewWorkspaceDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (string output in new[] { File.ReadAllText(path), stderr.ToString() })
         {
-            output.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("PrivateColumn").And.NotContain("PrivateTable").And.NotContain("[server]").And.NotContain("[Orders]");
+            output.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("PrivateColumn").And.NotContain("PrivateTable").And.NotContain("[server]").And.NotContain("[Orders]");
 #if DEBUG
             output.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

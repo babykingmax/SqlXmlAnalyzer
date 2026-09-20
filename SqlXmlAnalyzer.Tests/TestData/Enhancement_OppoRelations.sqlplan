@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic OPPO parent/variant evidence, not captured production plans. Relationships need separate source-scoped evidence. -->
+<ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.600" Build="17.0.1000.1">
+  <BatchSequence><Batch><Statements>
+    <StmtSimple StatementId="1" StatementText="SELECT ItemId FROM dbo.SyntheticItems WHERE (@category IS NULL OR CategoryId = @category)" CardinalityEstimationModelVersion="170">
+      <Dispatcher><OptionalParameterPredicate><Predicate><ScalarOperator ScalarString="[@category] IS NULL"/></Predicate></OptionalParameterPredicate><FuturePredicate FutureAttribute="accepted"/></Dispatcher>
+    </StmtSimple>
+    <StmtSimple StatementId="2" StatementText="SELECT ItemId FROM dbo.SyntheticItems option (PLAN PER VALUE(ObjectID = 456, QueryVariantID = 1, optional_predicate(@category IS NULL)))">
+      <Dispatcher><OptionalParameterPredicate><Predicate><ScalarOperator ScalarString="[@category] IS NULL"/></Predicate></OptionalParameterPredicate></Dispatcher>
+      <QueryPlan QueryVariantID="1"><RelOp NodeId="0" PhysicalOp="Table Scan" LogicalOp="Table Scan"/></QueryPlan>
+    </StmtSimple>
+    <StmtSimple StatementId="3" StatementText="SELECT ItemId FROM dbo.SyntheticItems WHERE CategoryId = @category PLAN PER VALUE(ObjectID = 456, QueryVariantID = 2, optional_predicate(@category IS NULL))">
+      <QueryPlan QueryVariantID="2"><RelOp NodeId="0" PhysicalOp="Index Seek" LogicalOp="Index Seek"/></QueryPlan>
+    </StmtSimple>
+  </Statements></Batch></BatchSequence>
+</ShowPlanXML>

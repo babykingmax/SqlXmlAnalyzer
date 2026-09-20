@@ -10,9 +10,8 @@ public sealed class GlobalExceptionHandlers : IDisposable
 
     private static void OnUnhandled(object sender, UnhandledExceptionEventArgs args)
     {
-        ExceptionPolicy.Describe(args.ExceptionObject as Exception ?? new Exception("Non-Exception unhandled failure"),
-            "AppDomain.UnhandledException");
-        Logger.Flush();
+        new FatalExceptionBoundary().Handle(args.ExceptionObject as Exception ?? new Exception("Non-Exception unhandled failure"),
+            "AppDomain.UnhandledException", () => { }, Environment.Exit);
     }
 
     private static void OnUnobserved(object? sender, UnobservedTaskExceptionEventArgs args)

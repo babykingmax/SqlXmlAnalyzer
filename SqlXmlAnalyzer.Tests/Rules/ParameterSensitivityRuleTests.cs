@@ -28,7 +28,7 @@ namespace SqlXmlAnalyzer.Tests.Rules
         }
 
         [Fact]
-        public void QueryRewrite_WithDifferentCompiledAndRuntimeValues_SuggestsParameterSensitivityFixes()
+        public void QueryRewrite_WithDifferentCompiledAndRuntimeValues_DoesNotPrescribeHints()
         {
             var doc = CreatePlan(@"
                 <ParameterList>
@@ -39,8 +39,7 @@ namespace SqlXmlAnalyzer.Tests.Rules
 
             var result = new QueryRewriteRule().Analyze(root, Ns);
 
-            result.Should().NotBeNull();
-            result!.RuleId.Should().Be("RULE_025_QUERY_REWRITE");
+            result.Should().BeNull();
         }
 
         [Fact]
@@ -61,7 +60,7 @@ namespace SqlXmlAnalyzer.Tests.Rules
         }
 
         [Fact]
-        public void StatsUsage_WithCriticalStatistics_ReturnsCriticalAndOmitsHealthyEntries()
+        public void StatsUsage_WithHighModificationCount_IsInformationalAndOmitsHealthyEntries()
         {
             string lastUpdate = DateTime.Now.AddDays(-5).ToString("O");
             var doc = CreatePlan($@"
@@ -77,7 +76,8 @@ namespace SqlXmlAnalyzer.Tests.Rules
             var result = new StatsUsageRule().Analyze(root, Ns);
 
             result.Should().NotBeNull();
-            result!.Severity.Should().Be("Critical");
+            result!.Severity.Should().Be("Info");
+            result.Message.Should().Contain("不能单独证明性能退化");
             result.Message.Should().Contain("IX_Critical");
             result.Message.Should().NotContain("IX_Healthy");
         }

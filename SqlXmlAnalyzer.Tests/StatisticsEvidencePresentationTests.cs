@@ -81,4 +81,25 @@ public sealed class StatisticsEvidencePresentationTests
     {
         control.Measure(new Size(1000, 720)); control.Arrange(new Rect(0, 0, 1000, 720)); control.UpdateLayout();
     }
+
+    [Fact]
+    public void StatisticsPage_OldOrHighlyModifiedStatisticsRemainCluesWithoutCriticalBadge() => PlanGraphAsyncInteractionTests.RunSta(() =>
+    {
+        StatisticsHistogramHardeningTests.EnsureControlResources();
+        var control = new StatisticsHistogramControl();
+        var document = SafeXmlHelper.ParseSafe(PlanIdentityModelTests.Wrap("""
+            <StmtSimple><QueryPlan><OptimizerStatsUsage>
+              <StatisticsInfo Database='[Db]' Schema='[dbo]' Table='[Stable]' Statistics='[IX_Stable]' LastUpdate='2000-01-01' SamplingPercent='100' ModificationCount='0'/>
+              <StatisticsInfo Database='[Db]' Schema='[dbo]' Table='[Changed]' Statistics='[IX_Changed]' SamplingPercent='3' ModificationCount='999999'/>
+            </OptimizerStatsUsage><RelOp NodeId='0'/></QueryPlan></StmtSimple>
+            """));
+        control.LoadStatisticsUsage(document, document.Root!.Name.Namespace);
+        Arrange(control);
+        var displayed = ((DataGrid)control.FindName("GridStatsUsage")).Items.Cast<SqlXmlAnalyzer.Core.Models.StatisticsInfo>().ToArray();
+        displayed.Should().HaveCount(2).And.OnlyContain(item => item.Severity == "Info");
+        displayed.Should().OnlyContain(item => item.StatusText.Contains("线索"));
+        displayed[0].IsStale.Should().BeTrue();
+        displayed[1].ModificationCount.Should().Be(999999);
+        return Task.CompletedTask;
+    });
 }

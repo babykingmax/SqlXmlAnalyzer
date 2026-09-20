@@ -55,7 +55,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
 
 
         [Fact]
-        public void Refactor_WithIsNullComparisonDifferentValue_ShouldRemoveIsNull()
+        public void Refactor_WithIsNullComparisonDifferentValue_LiteralComparisonShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -64,14 +64,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Status = 'Active'");
-            refactored.Should().NotContain("ISNULL(Status");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullComparisonDifferentValueReversed_ShouldRemoveIsNull()
+        public void Refactor_WithIsNullComparisonDifferentValueReversed_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -80,14 +88,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Status = 'Active'");
-            refactored.Should().NotContain("ISNULL(Status");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullComparisonSameValue_ShouldRewriteToOrIsNull()
+        public void Refactor_WithIsNullComparisonSameValue_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -96,16 +112,24 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Status = 'Unknown'");
-            refactored.Should().Contain("Status IS NULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
 
 
         [Fact]
-        public void Refactor_WithCoalesceComparisonDifferentValue_ShouldRemoveCoalesce()
+        public void Refactor_WithCoalesceComparisonDifferentValue_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -114,14 +138,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Status = 'Active'");
-            refactored.Should().NotContain("COALESCE");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullNumericEqual_ShouldRewriteToOrIsNull()
+        public void Refactor_WithIsNullNumericEqual_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -130,14 +162,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Age = 0.0");
-            refactored.Should().Contain("Age IS NULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullNumericDifferent_ShouldRemoveIsNull()
+        public void Refactor_WithIsNullNumericDifferent_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -146,13 +186,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Age = 5.0");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullComparisonVariable_ShouldKeepOriginal()
+        public void Refactor_WithIsNullComparisonVariable_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -161,9 +210,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("ISNULL(Status, '') = @Status");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
@@ -436,7 +494,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
         }
 
         [Fact]
-        public void Refactor_WithIsNullNotSatisfyingComparison_ShouldRemoveIsNull()
+        public void Refactor_WithIsNullNotSatisfyingComparison_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -445,14 +503,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Amount > 100");
-            refactored.Should().NotContain("ISNULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullSatisfyingComparison_ShouldRewriteToOrIsNull()
+        public void Refactor_WithIsNullSatisfyingComparison_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -461,14 +527,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Amount > 100");
-            refactored.Should().Contain("Amount IS NULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullReversedComparisonNotSatisfying_ShouldRemoveIsNull()
+        public void Refactor_WithIsNullReversedComparisonNotSatisfying_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -477,10 +551,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Amount > 100");
-            refactored.Should().NotContain("ISNULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
@@ -729,7 +811,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
         }
 
         [Fact]
-        public void Refactor_WithIsNullInList_DefaultValueInList_ShouldRewriteToOrIsNull()
+        public void Refactor_WithIsNullInList_DefaultValueInList_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -738,16 +820,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("UserRole IN ('Admin', 'Guest')");
-            refactored.Should().Contain("UserRole IS NULL");
-            refactored.Should().Contain("OR");
-            refactored.Should().NotContain("ISNULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullInList_DefaultValueNotInList_ShouldRewriteToAndIsNotNull()
+        public void Refactor_WithIsNullInList_DefaultValueNotInList_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -756,16 +844,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("UserRole IN ('Admin', 'Manager')");
-            refactored.Should().Contain("UserRole IS NOT NULL");
-            refactored.Should().Contain("AND");
-            refactored.Should().NotContain("ISNULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullNotInList_DefaultValueInList_ShouldRewriteToAndIsNotNull()
+        public void Refactor_WithIsNullNotInList_DefaultValueInList_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -774,16 +868,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("UserRole NOT IN ('Admin', 'Guest')");
-            refactored.Should().Contain("UserRole IS NOT NULL");
-            refactored.Should().Contain("AND");
-            refactored.Should().NotContain("ISNULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullNotInList_DefaultValueNotInList_ShouldRewriteToOrIsNull()
+        public void Refactor_WithIsNullNotInList_DefaultValueNotInList_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -792,16 +892,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("UserRole NOT IN ('Admin', 'Manager')");
-            refactored.Should().Contain("UserRole IS NULL");
-            refactored.Should().Contain("OR");
-            refactored.Should().NotContain("ISNULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithCoalesceInList_DefaultValueInList_ShouldRewriteToOrIsNull()
+        public void Refactor_WithCoalesceInList_DefaultValueInList_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -810,12 +916,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("UserRole IN ('Admin', 'Guest')");
-            refactored.Should().Contain("UserRole IS NULL");
-            refactored.Should().Contain("OR");
-            refactored.Should().NotContain("COALESCE");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
 
@@ -868,7 +980,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
         }
 
         [Fact]
-        public void Refactor_WithIsNullComparisonDifferentValue_ShouldRewriteToAndIsNotNull()
+        public void Refactor_WithIsNullComparisonDifferentValue_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -877,14 +989,22 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("Status = 'Active'");
-            refactored.Should().Contain("Status IS NOT NULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
         [Fact]
-        public void Refactor_WithIsNullComparisonDifferentValueAndNot_ShouldPreserveThreeValuedLogic()
+        public void Refactor_WithIsNullComparisonDifferentValueAndNot_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -893,11 +1013,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("NOT");
-            refactored.Should().Contain("Status = 'Active'");
-            refactored.Should().Contain("Status IS NOT NULL");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
 
@@ -947,7 +1074,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
         }
 
         [Fact]
-        public void Refactor_WithIsNullComparisonCaseMismatch_ShouldNotOptimize()
+        public void Refactor_WithIsNullComparisonCaseMismatch_ShouldPreserveWithoutTypeEvidence()
         {
             // Arrange
             var engine = new SqlRefactorEngine(registerLegacyRules: true);
@@ -956,9 +1083,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             string refactored = engine.Refactor(sql, out var errors);
 
-            // Assert
+
+            // Assert: the compatibility path must honor the same type-evidence gate.
             errors.Should().BeEmpty();
-            refactored.Should().Contain("ISNULL(Status, 'default')");
+            var parser = new Microsoft.SqlServer.TransactSql.ScriptDom.TSql160Parser(true);
+            var original = parser.Parse(new System.IO.StringReader(sql), out var originalErrors);
+            originalErrors.Should().BeEmpty();
+            new Microsoft.SqlServer.TransactSql.ScriptDom.Sql160ScriptGenerator(new Microsoft.SqlServer.TransactSql.ScriptDom.SqlScriptGeneratorOptions
+            {
+                KeywordCasing = Microsoft.SqlServer.TransactSql.ScriptDom.KeywordCasing.Uppercase,
+                MultilineSelectElementsList = false
+            }).GenerateScript(original, out string expected);
+            refactored.Should().Be(expected);
         }
 
 

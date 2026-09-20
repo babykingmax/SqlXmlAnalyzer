@@ -9,6 +9,8 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False"><StackPanel>
 
             <StackPanel>
+                <Button x:Name="CollectionEntry" Content="DB" Width="48" Height="40" Click="OnDatabaseEvidenceClick" ToolTip="数据库证据 · 只读采集 / 导入" AutomationProperties.Name="数据库证据" Margin="0,0,0,8"/>
+                <Button x:Name="ExperimentEntry" Content="EXP" Width="48" Height="40" Click="OnExperimentClick" ToolTip="受控实验 · 专用测试库" AutomationProperties.Name="受控实验" Margin="0,0,0,8"/>
                 <Button Style="{StaticResource MaterialDesignIconButton}"
                         Command="{x:Static commands:WorkspaceCommands.OpenDeadlock}" CommandTarget="{Binding RelativeSource={RelativeSource AncestorType=Window}}"
                         ToolTip="打开死锁文件 (XML / XDL / XEL)  ·  Ctrl+Shift+O"

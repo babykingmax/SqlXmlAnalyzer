@@ -87,6 +87,7 @@ namespace SqlXmlAnalyzer.Services
         public async Task AnalyzeFileAsync(string filePath)
         {
             Core.Services.AnalysisSession session = _analysisSessions.Begin();
+            using var operationScope = SqlXmlAnalyzer.Core.Diagnostics.LogContext.Push(operationId: session.OperationId, module: "Analysis");
             try
             {
                 _clearDeadlockEvents();
@@ -172,6 +173,7 @@ namespace SqlXmlAnalyzer.Services
         public async Task AnalyzeDeadlockXmlAsync(string xml, string sourceFilePath, string displayName)
         {
             Core.Services.AnalysisSession session = _analysisSessions.Begin(AnalysisDocumentKind.DeadlockXml);
+            using var operationScope = SqlXmlAnalyzer.Core.Diagnostics.LogContext.Push(operationId: session.OperationId, module: "Analysis");
             try
             {
                 _statusTextBlock.Text = $"Analyzing: {displayName}...";
@@ -223,6 +225,7 @@ namespace SqlXmlAnalyzer.Services
         public async Task SelectDeadlockEventAsync(DeadlockInput selected, InputRecognitionResult? input, string source)
         {
             var session = _analysisSessions.Begin(input?.Kind ?? AnalysisDocumentKind.DeadlockXml);
+            using var operationScope = SqlXmlAnalyzer.Core.Diagnostics.LogContext.Push(operationId: session.OperationId, module: "Analysis");
             try
             {
                 _deadlockPlaybackUiActionService.HidePlayback();

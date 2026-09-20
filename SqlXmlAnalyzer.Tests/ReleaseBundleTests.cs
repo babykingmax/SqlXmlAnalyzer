@@ -160,7 +160,7 @@ public sealed class ReleaseBundleTests : IDisposable
         string log = File.ReadAllText(Path.Combine(logs, "release.log"));
         log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
-        log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
+        log.Should().Contain("[DEBUG]").And.NotContain("[WARN]");
 #else
         log.Should().NotContain("[DEBUG]").And.NotContain("[WARN]").And.NotContain("[INFO]");
 #endif
@@ -177,7 +177,7 @@ public sealed class ReleaseBundleTests : IDisposable
         var diagnostic = reporter.Report(error, "verification");
         diagnostic.DumpCreated.Should().BeTrue(diagnostic.Summary);
         MinidumpValidator.Validate(diagnostic.DumpPath!);
-        File.ReadAllText(Path.Combine(logs, "release.log")).Should().Contain("[CRITICAL]");
+        File.ReadAllText(Path.Combine(logs, "release.log")).Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
     }
 
     public void Dispose() { Logger.Shutdown(); if (Directory.Exists(_root)) Directory.Delete(_root, true); }

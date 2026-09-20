@@ -29,6 +29,8 @@ public sealed class DiagnosticLoggingTests : IDisposable
             Logger.Initialize(forceVerbose: true, logLevel: SqlXmlAnalyzer.LogLevel.Debug, customLogFilePath: path);
             Logger.Debug("debug-marker");
             Logger.Info("legacy-info-marker");
+            Logger.Event(SqlXmlAnalyzer.LogLevel.Info, "LEGACY_INFO", "legacy-event-info-marker");
+            Logger.Event(SqlXmlAnalyzer.LogLevel.Verbose, "LEGACY_VERBOSE", "legacy-event-verbose-marker");
             Logger.Warning("warning-marker");
             Logger.Error("error-marker");
             Logger.Critical("fatal-marker");
@@ -39,10 +41,13 @@ public sealed class DiagnosticLoggingTests : IDisposable
         foreach (string text in new[] { stderr.ToString(), File.ReadAllText(path) })
         {
             text.Should().Contain("[ERROR]").And.Contain("error-marker").And.Contain("[CRITICAL]").And.Contain("fatal-marker");
+            text.Should().NotContain("[INFO]").And.NotContain("[VERBOSE]");
 #if DEBUG
             text.Should().Contain("[DEBUG]").And.Contain("debug-marker").And.Contain("legacy-info-marker").And.Contain("[WARN]");
+            text.Should().Contain("legacy-event-info-marker").And.Contain("legacy-event-verbose-marker");
 #else
             text.Should().NotContain("debug-marker").And.NotContain("legacy-info-marker").And.NotContain("warning-marker");
+            text.Should().NotContain("legacy-event-info-marker").And.NotContain("legacy-event-verbose-marker");
             text.Should().NotContain("[DEBUG]").And.NotContain("[INFO]").And.NotContain("[WARN]");
 #endif
         }

@@ -277,7 +277,7 @@ namespace SqlXmlAnalyzer.Tests
             using var reader = new StreamReader(new FileStream(logPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
             foreach (string text in new[] { reader.ReadToEnd(), stderr.ToString() })
             {
-                text.Should().Contain("[ERROR]").And.Contain("[CRITICAL]");
+                text.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
                 text.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

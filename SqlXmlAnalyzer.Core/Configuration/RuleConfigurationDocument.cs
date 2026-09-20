@@ -19,19 +19,22 @@ public sealed class RuleConfigurationDocument
     private static readonly JsonDocumentOptions ReadOptions = new() { MaxDepth = 32 };
     private readonly IReadOnlyDictionary<string, RuleConfigurationSnapshot> _settings;
     private RuleConfigurationDocument(string json, IEnumerable<RuleConfigurationSnapshot> settings,
-        IEnumerable<UnknownRuleConfiguration> unknown, IEnumerable<string> warnings, string? schemaVersion)
+        IEnumerable<UnknownRuleConfiguration> unknown, IEnumerable<string> warnings, string? schemaVersion,
+        WaitDiagnosticThresholds waitThresholds)
     {
         Json = json;
         SchemaVersion = schemaVersion;
         _settings = new ReadOnlyDictionary<string, RuleConfigurationSnapshot>(settings.ToDictionary(s => s.RuleId, StringComparer.Ordinal));
         UnknownRules = Array.AsReadOnly(unknown.ToArray()); Warnings = Array.AsReadOnly(warnings.ToArray());
-        Fingerprint = ComputeFingerprint(_settings.Values);
+        WaitThresholds = waitThresholds;
+        Fingerprint = ComputeFingerprint(_settings.Values, WaitThresholds);
     }
     public static RuleConfigurationDocument Defaults { get; } = Parse("{\"Rules\":[]}");
     public string Json { get; }
     /// <summary>Version declared by ConfigurationSchemaVersion. Generic schemaVersion remains a legacy extension.</summary>
     public string? SchemaVersion { get; }
     public string Fingerprint { get; }
+    public WaitDiagnosticThresholds WaitThresholds { get; }
     public IReadOnlyList<UnknownRuleConfiguration> UnknownRules { get; }
     public IReadOnlyList<string> Warnings { get; }
     public RuleConfigurationSnapshot Get(string ruleId) => _settings.TryGetValue(ruleId, out var value)
@@ -39,11 +42,12 @@ public sealed class RuleConfigurationDocument
     public RuleConfigurationRoot ToLegacy() => new() { Rules = _settings.Values.Select(s =>
         new RuleConfig { RuleId = s.RuleId, Enabled = s.Enabled, SeverityOverride = s.SeverityOverride }).ToList() };
 
-    public static string ComputeFingerprint(IEnumerable<RuleConfigurationSnapshot> settings)
+    public static string ComputeFingerprint(IEnumerable<RuleConfigurationSnapshot> settings, WaitDiagnosticThresholds? waitThresholds = null)
     {
         var values = settings.ToDictionary(s => s.RuleId, StringComparer.Ordinal);
         string text = string.Join("\n", RuleMetadataCatalog.RegisteredRuleIds.OrderBy(id => id, StringComparer.Ordinal).Select(id =>
             values.TryGetValue(id, out var value) ? $"{id}:{value.Enabled}:{value.SeverityOverride ?? "default"}" : $"{id}:True:default"));
+        text += "\nWaitDiagnosticThresholds:" + (waitThresholds ?? WaitDiagnosticThresholds.Default).FingerprintText;
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
     }
 
@@ -111,7 +115,7 @@ public sealed class RuleConfigurationDocument
                 }
             }
             if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors.Take(64)));
-            return new(json, settings, unknown, warnings, version?.GetString());
+            return new(json, settings, unknown, warnings, version?.GetString(), WaitDiagnosticThresholds.Parse(root));
         }
         catch (JsonException exception)
         {

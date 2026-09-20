@@ -28,7 +28,7 @@ public sealed class PlanWorkspacePreferencesStore
     private readonly object _gate = new();
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     public static PlanWorkspacePreferencesStore Default { get; } = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "SqlXmlAnalyzer", "plan-workspace.json"));
+        Configuration.ApplicationDataPaths.Root, "plan-workspace.json"));
 
     public PlanWorkspacePreferencesStore(string path) => _path = Path.GetFullPath(path);
 

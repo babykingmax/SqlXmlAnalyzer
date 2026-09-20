@@ -47,9 +47,9 @@ namespace SqlXmlAnalyzer.Core.Services
                 }
 
                 var service = new RewriteProposalService(_unexpectedErrors);
+                var rule = new ScalarSubqueryToJoinRule();
                 var proposal = service.Propose(originalSql, originalSql, rewrittenSql,
-                    "REF_RULE_107_SCALAR_SUBQUERY_JOIN",
-                    typeof(ScalarSubqueryToJoinRule).Assembly.GetName().Version?.ToString() ?? "unversioned",
+                    rule.RuleId, rule.RuleVersion,
                     "所选标量子查询的 JOIN 候选，等价性未证明。", [], new RefactorContext(originalSql));
                 if (!proposal.Validation.IsValid)
                     return new(false, originalSql, CreateStatementPreview(originalSql), "候选验证失败，保留原文。");

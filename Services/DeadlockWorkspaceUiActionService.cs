@@ -18,6 +18,18 @@ internal sealed class DeadlockWorkspaceUiActionService
     {
         _model = model; _view = view; _graph = graph;
         model.DeadlockWorkspace.PropertyChanged += Changed;
+        view.LocateSelectionRequested += (_, _) => LocateSelection();
+    }
+
+    private void LocateSelection()
+    {
+        var target = _model.DeadlockWorkspace.SourceTarget;
+        string? key = target?.Process is { } process ? "proc_id_" + process.Id :
+            target?.Resource is { } resource ? "res_single_" + _model.DeadlockWorkspace.Analysis!.Resources.IndexOf(resource) : null;
+        if (key == null || !_graph.NodeElements.TryGetValue(key, out var node) || !_graph.NodePositions.TryGetValue(key, out var position)) return;
+        double scale = _view.ScaleTransform.ScaleX;
+        _view.TranslateTransform.X = _view.CanvasBorder.ActualWidth / 2 - (position.X + node.Width / 2) * scale;
+        _view.TranslateTransform.Y = _view.CanvasBorder.ActualHeight / 2 - (position.Y + node.Height / 2) * scale;
     }
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
@@ -39,6 +51,7 @@ internal sealed class DeadlockWorkspaceUiActionService
             if (target == null) return;
             if (_model.DeadlockWorkspace.SelectedEvidence != null && _model.DeadlockWorkspace.SelectedPattern is { } pattern)
                 _model.DeadlockPatternText = _details.BuildPatternDetail(pattern);
+            else if (_model.DeadlockWorkspace.SelectedRelation is { } relation) _model.DeadlockPatternText = relation.Summary;
             else if (target.Process != null) _model.DeadlockPatternText = _details.BuildProcessDetail(target.Process);
             else if (target.Resource != null) _model.DeadlockPatternText = _details.BuildResourceDetail(target.Resource);
             if (target.Process != null)

@@ -1,0 +1,73 @@
+using System.Windows;
+using System.IO;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using SqlXmlAnalyzer;
+using SqlXmlAnalyzer.Application.Collection;
+using SqlXmlAnalyzer.ViewModels;
+using SqlXmlAnalyzer.Views;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main(string[] args)
+    {
+        System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+        // Use production resources without invoking the production startup/crash-host lifecycle.
+        string xaml = File.ReadAllText(args[1]);
+        int start = xaml.IndexOf("<ResourceDictionary>", StringComparison.Ordinal);
+        int end = xaml.LastIndexOf("</ResourceDictionary>", StringComparison.Ordinal) + "</ResourceDictionary>".Length;
+        string resources = xaml[start..end].Replace("<ResourceDictionary>",
+            "<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' xmlns:materialDesign='clr-namespace:MaterialDesignThemes.Wpf;assembly=MaterialDesignThemes.Wpf'>")
+            .Replace("Source=\"ThemeColors.xaml\"", "Source=\"pack://application:,,,/SqlXmlAnalyzer;component/ThemeColors.xaml\"");
+        var theme = (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(resources);
+        var model = new DatabaseEvidenceViewModel { Server = "demo-server", Database = "DemoDatabase", Table = "Orders" };
+        var now = DateTimeOffset.UtcNow;
+        var plan = new CapturedPlan("QS/101/201", 101, 201, "QueryStoreCompiledPlan", now,
+            "<ShowPlanXML xmlns='http://schemas.microsoft.com/sqlserver/2004/07/showplan'/>", "SELECT OrderId FROM dbo.Orders WHERE CustomerId = @id");
+        var identity = new DatabaseIdentity(Guid.NewGuid(), "demo-server", "DemoDatabase", 5, "demo-database-guid", null, "17.0.4075.5", 170, now);
+        var history = new QueryHistoryBucket(101, 201, 1, "0x1234", 301, 0, 1, now.AddHours(-1), now, 250, 12000m, 1250000m, 50000m);
+        var catalog = new CatalogSnapshot(now, "dbo", "Orders", 100, true,
+            [EvidenceRow.From(("column_id", 1), ("name", "OrderId"), ("type_name", "int"), ("is_nullable", false))],
+            [EvidenceRow.From(("index_id", 1), ("name", "PK_Orders"), ("key_ordinal", 1), ("column_name", "OrderId"), ("is_descending_key", false), ("is_unique", true), ("is_primary_key", true))], [], []);
+        model.Publish(new EvidenceCapture(Guid.NewGuid(), identity, new(now.AddHours(-24), now), now, now, CaptureStatus.Partial,
+            [new("Connection", EvidenceAvailability.Available, "演示数据；无数据库连接"), new("QueryStore", EvidenceAvailability.Available, "已读取历史快照"),
+             new("Catalog", EvidenceAvailability.Available, "已读取对象目录"), new("RecentPlans", EvidenceAvailability.NotEnabled, "数据库配置未启用；未修改配置")],
+            [history], [plan], catalog, ["此图为固定演示数据的 WPF 渲染验收。", "历史为聚合区间，不包含逐次参数或 P95。"]));
+        var window = new DatabaseEvidenceWindow(model, (_, _) => Task.CompletedTask) { Left = -20000, Top = 0, ShowInTaskbar = false, WindowStartupLocation = WindowStartupLocation.Manual };
+        var root = (FrameworkElement)window.Content;
+        window.Content = null;
+        root.DataContext = model; root.Resources = theme;
+        root.Measure(new Size(1160, 744)); root.Arrange(new Rect(0, 0, 1160, 744)); root.UpdateLayout();
+        var tabs = Descendants<TabControl>(root).First();
+        Directory.CreateDirectory(args[0]);
+        for (int i = 0; i < 4; i++)
+        {
+            tabs.SelectedIndex = i; root.UpdateLayout();
+            window.Dispatcher.Invoke(() => { }, DispatcherPriority.ContextIdle);
+            root.Measure(new Size(1160, 744)); root.Arrange(new Rect(0, 0, 1160, 744)); root.UpdateLayout();
+            var image = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+            var visual = new DrawingVisual();
+            using (var drawing = visual.RenderOpen())
+            {
+                drawing.DrawRectangle(Brushes.White, null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+                drawing.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, root.ActualWidth, root.ActualHeight));
+            }
+            image.Render(visual);
+            var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(image));
+            using var file = File.Create(Path.Combine(args[0], $"collection-{i + 1}.png")); encoder.Save(file);
+        }
+        window.Close();
+    }
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T value) yield return value;
+            foreach (var item in Descendants<T>(child)) yield return item;
+        }
+    }
+}

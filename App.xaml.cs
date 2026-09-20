@@ -20,17 +20,33 @@ namespace SqlXmlAnalyzer
     {
         public static IServiceProvider ServiceProvider { get; private set; } = null!;
         private GlobalExceptionHandlers? _exceptionHandlers;
+        private CrashCaptureSession? _crashSession;
+        private readonly FatalExceptionBoundary _fatalBoundary = new();
 
         protected override void OnStartup(StartupEventArgs e)
         {
             Logger.Initialize();
+            using var operation = LogContext.BeginOperation("WPF.Startup");
+            try { StartApplication(e); }
+            catch (Exception exception)
+            {
+                // Keep the startup identity alive while recording failures from
+                // initialization, including failures before a window exists.
+                _fatalBoundary.Handle(exception, "WPF.Startup",
+                    () => { foreach (Window window in Windows) window.IsEnabled = false; }, Shutdown);
+            }
+        }
+
+        private void StartApplication(StartupEventArgs e)
+        {
             _exceptionHandlers = new GlobalExceptionHandlers();
+            _crashSession = CrashCaptureSession.Start();
             DispatcherUnhandledException += (_, args) =>
             {
-                string detail = ExceptionPolicy.Describe(args.Exception, "WPF.DispatcherUnhandledException");
-                Logger.Flush();
+                // Dispatcher has no operation-isolation proof: continuing can reuse corrupted state.
                 args.Handled = true;
-                ShowFriendlyError("界面操作时发生错误", args.Exception, detail);
+                _fatalBoundary.Handle(args.Exception, "WPF.DispatcherUnhandledException",
+                    () => { foreach (Window window in Windows) window.IsEnabled = false; }, Shutdown);
             };
             base.OnStartup(e);
 
@@ -45,6 +61,18 @@ namespace SqlXmlAnalyzer
                 Shutdown(Environment.ExitCode);
                 return;
             }
+
+            if (_crashSession == null)
+                MessageBox.Show("进程外崩溃捕获器未就绪。请检查安装包中的 CrashHost 文件及调试器占用情况；详细原因见本地错误日志。", "诊断能力受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+            string crashRoot = _crashSession != null ? Path.GetDirectoryName(_crashSession.DirectoryPath)!
+                : Path.Combine(ApplicationDataPaths.Root, "dumps");
+            try
+            {
+                var interrupted = IncidentRetention.FindInterrupted(crashRoot);
+                if (interrupted.Count > 0)
+                    MessageBox.Show($"发现 {interrupted.Count} 起此前未正常结束的诊断记录。请在本地诊断目录检查；残片不代表转储成功。", "上次运行诊断", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception exception) { Logger.Event(SqlXmlAnalyzer.LogLevel.Error, "DIAGNOSTIC_RECOVERY_FAILED", "无法读取上次运行状态。", exception); }
 
             var configurationResult = RuleConfigurationLoader.Load();
             if (configurationResult.Warnings.Count > 0)
@@ -170,7 +198,7 @@ namespace SqlXmlAnalyzer
 
         protected override void OnExit(ExitEventArgs e)
         {
-            Logger.Info("=== SqlXmlAnalyzer WPF 应用正常关闭 ===");
+            Logger.Info("=== SqlXmlAnalyzer WPF 应用退出 ===");
             if (ServiceProvider?.GetService<TemporaryFileManager>() is { } temporaryFileManager)
             {
                 temporaryFileManager.Dispose();
@@ -180,6 +208,7 @@ namespace SqlXmlAnalyzer
                 coordinator.Dispose();
             }
             Logger.Shutdown();
+            _crashSession?.Dispose();
             _exceptionHandlers?.Dispose();
             base.OnExit(e);
         }

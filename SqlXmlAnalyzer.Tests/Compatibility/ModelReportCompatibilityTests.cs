@@ -11,21 +11,25 @@ namespace SqlXmlAnalyzer.Tests.Compatibility;
 public sealed class ModelReportCompatibilityTests
 {
     // rules-before.json is the historical IMP-28 capture and must remain unchanged.
-    // These nine reviewed correctness fixes intentionally change diagnostic semantics:
-    // six rules now run per QueryPlan; the other three fix predicate ownership,
-    // SELECT-list AST counting, and spill-only classification respectively.
+    // Reviewed IMP and ENH migrations intentionally change diagnostic semantics.
+    // ENH-A02 adds typed parameter/wait evidence and removes unsupported severity
+    // escalation from parameter differences and statistics age/modification alone.
     private static readonly IReadOnlyDictionary<string, (string From, string To, RuleScope Scope)> ReviewedRuleMigrations =
         new Dictionary<string, (string, string, RuleScope)>(StringComparer.Ordinal)
         {
-            ["RULE_003_PARAM_SNIFFING"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
+            ["RULE_003_PARAM_SNIFFING"] = ("1.0.0", "3.0.0", RuleScope.QueryPlan),
             ["RULE_013_ANTI_PATTERN"] = ("1.0.0", "2.0.0", RuleScope.Operator),
             ["RULE_014_SERIAL_PLAN_REASON"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
             ["RULE_017_LARGE_MEMORY_GRANT"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
             ["RULE_019_CACHE_RECOMPILE"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
             ["RULE_024_SCALAR_SUBQUERY_PATTERN"] = ("1.0.0", "2.0.0", RuleScope.Statement),
-            ["RULE_028_STATS_USAGE"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
+            ["RULE_025_QUERY_REWRITE"] = ("1.0.0", "2.0.0", RuleScope.Plan),
+            ["RULE_027_PARAM_SNIFFING_DOC"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
+            ["RULE_028_STATS_USAGE"] = ("1.0.0", "3.0.0", RuleScope.QueryPlan),
             ["RULE_029_MEMORY_GRANT_DOC"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
-            ["RULE_032_MEMORY_SPILL"] = ("1.0.0", "2.0.0", RuleScope.Operator)
+            ["RULE_032_MEMORY_SPILL"] = ("1.0.0", "2.0.0", RuleScope.Operator),
+            ["RULE_036_WAIT_STATS"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan),
+            ["RULE_037_RESOURCE_SEMAPHORE"] = ("1.0.0", "2.0.0", RuleScope.QueryPlan)
         };
 
     [Fact]
@@ -58,7 +62,8 @@ public sealed class ModelReportCompatibilityTests
                 DefaultSeverity: r.GetProperty("DefaultSeverity").GetString()!)).ToArray();
         var expected = frozen.Select(rule => (rule.RuleId,
             Version: ReviewedRuleMigrations.TryGetValue(rule.RuleId, out var migration) ? migration.To : rule.Version,
-            rule.DefaultSeverity)).ToArray();
+            DefaultSeverity: rule.RuleId is "RULE_003_PARAM_SNIFFING" or "RULE_027_PARAM_SNIFFING_DOC"
+                or "RULE_028_STATS_USAGE" or "RULE_036_WAIT_STATS" or "RULE_037_RESOURCE_SEMAPHORE" ? "Info" : rule.DefaultSeverity)).ToArray();
         engine.RegisteredRules.Select(r => (r.RuleId, r.Metadata.Version, r.Metadata.DefaultSeverity))
             .Should().BeEquivalentTo(expected);
         expected.Should().HaveCount(34);

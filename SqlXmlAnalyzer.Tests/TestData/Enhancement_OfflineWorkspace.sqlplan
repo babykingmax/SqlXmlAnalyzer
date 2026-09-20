@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic G2 production-window acceptance fixture. No customer data or database connection. -->
+<ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.600" Build="17.0.1000.1">
+  <BatchSequence><Batch><Statements>
+    <StmtSimple StatementId="1" StatementType="SELECT" StatementText="SELECT 1" StatementSubTreeCost="0.01">
+      <QueryPlan><RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" EstimateRows="1" EstimatedTotalSubtreeCost="0.01"/></QueryPlan>
+    </StmtSimple>
+    <StmtSimple StatementId="1" StatementType="SELECT" StatementText="SELECT ItemId FROM dbo.G2SyntheticItems PLAN PER VALUE(ObjectID=123,QueryVariantID=1,optional_predicate(@G2_PRIVATE_VALUE IS NULL))" StatementSubTreeCost="0.2" CardinalityEstimationModelVersion="170">
+      <Dispatcher><OptionalParameterPredicate><Predicate><ScalarOperator ScalarString="[@G2_PRIVATE_VALUE] IS NULL"/></Predicate></OptionalParameterPredicate></Dispatcher>
+      <QueryPlan QueryVariantID="1">
+        <ParameterList><ColumnReference Column="@G2_PRIVATE_VALUE" ParameterDataType="int" ParameterCompiledValue="(0)" ParameterRuntimeValue="NULL"/></ParameterList>
+        <WaitStats><Wait WaitType="LCK_M_S" WaitTimeMs="0" WaitCount="0"/></WaitStats>
+        <RelOp NodeId="0" PhysicalOp="Table Scan" LogicalOp="Table Scan" EstimateRows="20" EstimatedTotalSubtreeCost="0.2"><TableScan><Object Database="[Synthetic]" Schema="[dbo]" Table="[G2SyntheticItems]"/></TableScan><RunTimeInformation><RunTimeCountersPerThread Thread="0" ActualRows="20" ActualExecutions="1"/></RunTimeInformation></RelOp>
+      </QueryPlan>
+    </StmtSimple>
+    <StmtSimple StatementId="1" StatementType="SELECT" StatementText="SELECT ItemId FROM dbo.G2SyntheticItems WHERE CategoryId=@G2_PRIVATE_VALUE PLAN PER VALUE(ObjectID=123,QueryVariantID=2,optional_predicate(@G2_PRIVATE_VALUE IS NULL))" StatementSubTreeCost="0.1" CardinalityEstimationModelVersion="170">
+      <QueryPlan QueryVariantID="2"><ParameterList><ColumnReference Column="@G2_PRIVATE_VALUE" ParameterDataType="int" ParameterCompiledValue="(7)" ParameterRuntimeValue="(7)"/></ParameterList><RelOp NodeId="0" PhysicalOp="Index Seek" LogicalOp="Index Seek" EstimateRows="1" EstimatedTotalSubtreeCost="0.1"><IndexScan><Object Database="[Synthetic]" Schema="[dbo]" Table="[G2SyntheticItems]" Index="[IX_Category]"/></IndexScan></RelOp></QueryPlan>
+    </StmtSimple>
+  </Statements></Batch></BatchSequence>
+</ShowPlanXML>

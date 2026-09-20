@@ -82,8 +82,8 @@ namespace SqlXmlAnalyzer.Core.Rules
             RegisterRule(new SerialPlanReasonRule());
             RegisterRule(new LocalVariablesRule());
             RegisterRule(new ZeroRowActualsRule());
-            RegisterRule(new WaitStatsRule());
-            RegisterRule(new ResourceSemaphoreRule());
+            RegisterRule(new WaitStatsRule(ConfigurationLoadResult.Document?.WaitThresholds));
+            RegisterRule(new ResourceSemaphoreRule(ConfigurationLoadResult.Document?.WaitThresholds));
             RegisterRule(new OptimizerAbortRule());
             RegisterRule(new CacheAndRecompileRule());
             RegisterRule(new MissingIndexRule());

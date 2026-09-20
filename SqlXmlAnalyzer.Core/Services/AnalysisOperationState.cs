@@ -5,6 +5,7 @@ public sealed record AnalysisStageTiming(AnalysisOperationState State, double Mi
 public sealed record AnalysisProgress(long RequestId, long Revision, AnalysisOperationState State, string Detail,
     IReadOnlyList<AnalysisStageTiming> Stages)
 {
+    public Guid OperationId { get; init; }
     public bool IsBusy => State is AnalysisOperationState.Loading or AnalysisOperationState.Parsing
         or AnalysisOperationState.Analyzing or AnalysisOperationState.PreparingView;
     public string DisplayText => State switch

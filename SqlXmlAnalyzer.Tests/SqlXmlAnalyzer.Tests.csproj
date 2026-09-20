@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\DOCS\verification\enhancement\G5\CompatibilityHook.cs.txt" Link="G5CompatibilityHook.cs" />
   </ItemGroup>
 
   <ItemGroup>

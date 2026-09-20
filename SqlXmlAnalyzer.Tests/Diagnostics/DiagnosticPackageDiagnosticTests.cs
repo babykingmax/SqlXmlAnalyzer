@@ -54,7 +54,7 @@ public sealed class DiagnosticPackageDiagnosticTests : IDisposable
         }
         finally { Logger.Shutdown(); }
         string text = File.ReadAllText(log);
-        text.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("SENSITIVE-MARKER");
+        text.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("SENSITIVE-MARKER");
 #if DEBUG
         text.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

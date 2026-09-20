@@ -18,7 +18,7 @@ namespace SqlXmlAnalyzer.Core.Rules
 
             var statsList = SqlXmlAnalyzer.Core.Parsers.StatisticsUsageParser.ParseQueryPlan(queryPlan, ns);
             var riskyStats = statsList
-                .Where(stat => stat.Severity != "Info")
+                .Where(stat => stat.IsStale || stat.ModificationCount > 1000 || stat.IsLowSampling)
                 .ToList();
 
             if (riskyStats.Count > 0)
@@ -30,15 +30,15 @@ namespace SqlXmlAnalyzer.Core.Rules
                     string warningDetails = "";
                     if (stat.IsStale)
                     {
-                        warningDetails += $" ⚠️ 已过时 (更新账龄: {stat.AgeInDays}天)";
+                        warningDetails += $" 更新账龄: {stat.AgeInDays}天（仅账龄线索）";
                     }
                     if (stat.ModificationCount > 1000)
                     {
-                        warningDetails += $" ⚠️ 频繁变动 (修改次数: {stat.ModificationCount:N0})";
+                        warningDetails += $" 修改次数: {stat.ModificationCount:N0}（需结合行数和分布）";
                     }
                     if (stat.IsLowSampling)
                     {
-                        warningDetails += $" ⚠️ 低采样率 (采样率: {stat.SamplingPercent:F1}%)";
+                        warningDetails += $" 采样率: {stat.SamplingPercent:F1}%（低采样不必然失准）";
                     }
 
                     string statusIcon = string.IsNullOrEmpty(warningDetails) ? "✅" : "⚠️";
@@ -48,7 +48,7 @@ namespace SqlXmlAnalyzer.Core.Rules
                     {
                         try
                         {
-                            sbStats.AppendLine($"     👉 审核后自行执行: {Services.StatisticsCommandBuilder.BuildUpdateStatistics(stat)}");
+                            sbStats.AppendLine($"     确认同对象统计失准后才评估更新；供审核的命令: {Services.StatisticsCommandBuilder.BuildUpdateStatistics(stat)}");
                         }
                         catch (ArgumentException)
                         {
@@ -58,15 +58,16 @@ namespace SqlXmlAnalyzer.Core.Rules
                 }
 
                 // Trim trailing newlines
+                sbStats.AppendLine("这些状态不能单独证明性能退化；先核对统计对象、谓词和实际/估算行数，避免仅按账龄或修改量更新统计信息。");
                 string messageStr = sbStats.ToString().TrimEnd('\r', '\n');
 
                 return new AnalysisResult
                 {
                     RuleId = this.RuleId,
-                    Severity = riskyStats.Any(stat => stat.Severity == "Critical") ? "Critical" : "Warning",
+                    Severity = "Info",
                     Title = "统计信息使用状态",
                     Message = messageStr,
-                    NodeId = "0"
+                    NodeId = ""
                 };
             }
 

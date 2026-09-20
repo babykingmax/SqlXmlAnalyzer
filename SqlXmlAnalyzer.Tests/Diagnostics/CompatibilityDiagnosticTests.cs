@@ -62,7 +62,7 @@ public sealed class CompatibilityDiagnosticTests : IDisposable
         }
         finally { Logger.Shutdown(); }
         string text = File.ReadAllText(log);
-        text.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("SELECT 1");
+        text.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("SELECT 1");
 #if DEBUG
         text.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

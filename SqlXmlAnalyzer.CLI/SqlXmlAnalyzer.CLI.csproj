@@ -28,4 +28,5 @@
     </None>
   </ItemGroup>
 
+  <Import Project="../CrashHost.targets" />
 </Project>

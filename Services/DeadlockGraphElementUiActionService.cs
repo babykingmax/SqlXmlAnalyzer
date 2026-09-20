@@ -18,6 +18,9 @@ namespace SqlXmlAnalyzer.Services
         private readonly ListView _processesList;
         private readonly ListView _resourcesList;
         private readonly DeadlockGraphUiState _graphState;
+        private readonly Func<string, Action?>? _captureLinkSelection;
+        private readonly Action? _openEvidence;
+        private readonly Action<object>? _selectTarget;
 
         public DeadlockGraphElementUiActionService(
             DeadlockGraphNodeElementFactory nodeElementFactory,
@@ -28,7 +31,10 @@ namespace SqlXmlAnalyzer.Services
             Canvas graphCanvas,
             ListView processesList,
             ListView resourcesList,
-            DeadlockGraphUiState graphState)
+            DeadlockGraphUiState graphState,
+            Func<string, Action?>? captureLinkSelection = null,
+            Action? openEvidence = null,
+            Action<object>? selectTarget = null)
         {
             _nodeElementFactory = nodeElementFactory
                 ?? throw new ArgumentNullException(nameof(nodeElementFactory));
@@ -44,6 +50,9 @@ namespace SqlXmlAnalyzer.Services
             _processesList = processesList ?? throw new ArgumentNullException(nameof(processesList));
             _resourcesList = resourcesList ?? throw new ArgumentNullException(nameof(resourcesList));
             _graphState = graphState ?? throw new ArgumentNullException(nameof(graphState));
+            _captureLinkSelection = captureLinkSelection;
+            _openEvidence = openEvidence;
+            _selectTarget = selectTarget;
         }
 
         public void DrawProcessNode(Core.Services.DeadlockGraphProcessPlacement placement)
@@ -99,6 +108,21 @@ namespace SqlXmlAnalyzer.Services
 
             elements.Line.StrokeThickness = edge.IsInCycle ? 3.5 : 1.5;
             elements.Label.ToolTip = (edge.IsInCycle ? "环内关系" : "环外关系") + "\n证据 ID: " + edge.EvidenceId;
+            var select = _captureLinkSelection?.Invoke(edge.EvidenceId);
+            if (select != null)
+            {
+                elements.Label.IsHitTestVisible = true;
+                elements.Label.Focusable = true;
+                elements.Label.SetResourceReference(FrameworkElement.FocusVisualStyleProperty, "DeadlockNodeFocusStyle");
+                System.Windows.Automation.AutomationProperties.SetName(elements.Label, "选择原始关系 " + edge.EvidenceId);
+                foreach (var part in new FrameworkElement[] { elements.Line, elements.ArrowHead, elements.Label })
+                    part.MouseLeftButtonDown += (_, e) => { select(); elements.Label.Focus(); e.Handled = true; };
+                elements.Label.KeyDown += (_, e) =>
+                {
+                    if (e.Key is not (System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) || e.IsRepeat) return;
+                    select(); e.Handled = true;
+                };
+            }
 
             _graphCanvas.Children.Add(elements.Line);
             _graphCanvas.Children.Add(elements.ArrowHead);
@@ -129,7 +153,9 @@ namespace SqlXmlAnalyzer.Services
                 _graphState.ResourceGroupDetails,
                 _processesList,
                 _resourcesList,
-                UpdateConnectionsForNode);
+                UpdateConnectionsForNode,
+                _openEvidence,
+                _selectTarget);
         }
 
         internal void UpdateConnectionsForNode(string movedId)

@@ -260,13 +260,13 @@ public sealed class DiagnosticProtocolTests : IDisposable
             incident.DumpCreated.Should().Be(!dumpFails);
             if (!dumpFails) MinidumpValidator.Validate(incident.DumpPath!);
             else incident.Summary.Should().Contain("DUMP 生成失败");
-            File.ReadAllText(incident.MetadataPath!).Should().Contain("TEST_DUMP:v2.1.0").And.Contain("IMP12 synthetic rule fault");
+            File.ReadAllText(incident.MetadataPath!).Should().Contain("TEST_DUMP_v2.1.0").And.Contain("IMP12 synthetic rule fault");
             report.Runs[1].FailureDiagnostic.Should().BeSameAs(incident);
             DiagnosticTextFormatter.Format(report).Should().Contain(incident.Summary);
         }
         finally { Logger.Shutdown(); }
         string log = File.ReadAllText(logPath);
-        log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]");
+        log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
         log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

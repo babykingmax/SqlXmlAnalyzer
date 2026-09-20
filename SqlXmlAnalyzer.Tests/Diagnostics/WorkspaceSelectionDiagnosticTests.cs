@@ -83,7 +83,7 @@ public sealed class WorkspaceSelectionDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (var output in new[] { File.ReadAllText(path), stderr.ToString() })
         {
-            output.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("SELECT V").And.NotContain("[demo]").And.NotContain("[IX_U]");
+            output.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("SELECT V").And.NotContain("[demo]").And.NotContain("[IX_U]");
 #if DEBUG
             output.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

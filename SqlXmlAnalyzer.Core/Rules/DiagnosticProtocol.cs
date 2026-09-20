@@ -48,7 +48,8 @@ public sealed class PlanAnalysisModel
 public sealed class PlanAnalysisContext
 {
     internal PlanAnalysisContext(PlanDocument? plan, XElement source,
-        IEnumerable<RuleConfigurationSnapshot> configuration, DocumentCapabilities? capabilities, CancellationToken cancellationToken)
+        IEnumerable<RuleConfigurationSnapshot> configuration, DocumentCapabilities? capabilities, CancellationToken cancellationToken,
+        Configuration.WaitDiagnosticThresholds? waitThresholds = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var envelope = plan?.Envelope ?? new DocumentEnvelope(
@@ -60,11 +61,13 @@ public sealed class PlanAnalysisContext
         // callers that do not supply a snapshot; explicit restrictions remain intact.
         Capabilities = capabilities ?? PlanCapabilityService.Get(source, cancellationToken);
         CancellationToken = cancellationToken;
+        WaitThresholds = waitThresholds ?? global::SqlXmlAnalyzer.Core.Configuration.WaitDiagnosticThresholds.Default;
     }
     public const string CurrentProtocolVersion = "1.0";
     public string ProtocolVersion => CurrentProtocolVersion;
     public PlanAnalysisModel Model { get; }
     public IReadOnlyDictionary<string, RuleConfigurationSnapshot> Configuration { get; }
+    public Configuration.WaitDiagnosticThresholds WaitThresholds { get; }
     public DocumentCapabilities Capabilities { get; }
     public string? EngineVersion => Model.Envelope.EngineBuild;
     public string? SchemaVersion => Model.Envelope.SchemaVersion;
@@ -231,6 +234,7 @@ public sealed class PlanDiagnosticReport
     public string? SchemaVersion => Context.SchemaVersion;
     [JsonConverter(typeof(JsonStringEnumConverter<DocumentCapabilities>))] public DocumentCapabilities Capabilities => Context.Capabilities;
     public IReadOnlyDictionary<string, RuleConfigurationSnapshot> Configuration => Context.Configuration;
+    public Configuration.WaitDiagnosticThresholds WaitThresholds => Context.WaitThresholds;
     public IReadOnlyList<RuleRun> Runs { get; }
     public IReadOnlyList<PlanDiagnostic> Diagnostics { get; }
     public bool HasFailures => Runs.Any(r => r.Status == RuleRunStatus.Failed);

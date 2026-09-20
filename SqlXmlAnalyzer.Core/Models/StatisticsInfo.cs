@@ -22,26 +22,15 @@ namespace SqlXmlAnalyzer.Core.Models
         {
             get
             {
-                if (AgeInDays > 90) return "严重过时";
-                if (AgeInDays > 30) return "已过时";
-                if (ModificationCount > 10000) return "超高变动";
-                if (ModificationCount > 1000) return "频繁变动";
-                if (SamplingPercent > 0 && SamplingPercent < 5) return "极低采样";
-                if (IsLowSampling) return "低采样率";
-                return "正常";
+                if (IsStale) return "更新账龄线索（未证实失准）";
+                if (ModificationCount > 1000) return "修改量线索（需核对分布）";
+                if (IsLowSampling) return "采样率线索（需核对估算）";
+                return "未见账龄/修改/采样线索";
             }
         }
 
-        public string Severity
-        {
-            get
-            {
-                if (AgeInDays > 90 || ModificationCount > 10000 || (SamplingPercent > 0 && SamplingPercent < 5))
-                    return "Critical";
-                if (AgeInDays > 30 || ModificationCount > 1000 || IsLowSampling)
-                    return "Warning";
-                return "Info";
-            }
-        }
+        // These are metadata observations, not measurements of query regression.
+        // IsStale remains a compatibility age indicator; it does not prove bad estimates.
+        public string Severity => "Info";
     }
 }

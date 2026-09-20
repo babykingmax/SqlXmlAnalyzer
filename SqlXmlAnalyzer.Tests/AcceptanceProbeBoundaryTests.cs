@@ -36,7 +36,7 @@ public sealed class AcceptanceProbeBoundaryTests : IDisposable
         using var result = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "boundary.json")));
         result.RootElement.GetProperty("Passed").GetBoolean().Should().BeFalse();
         string log = File.ReadAllText(Path.Combine(_directory, "probe.log"));
-        log.Should().Contain("[CRITICAL]");
+        log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public sealed class AcceptanceProbeBoundaryTests : IDisposable
         string log = File.ReadAllText(Path.Combine(_directory, "probe.log"));
         log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
-        log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
+        log.Should().Contain("[DEBUG]").And.NotContain("[WARN]");
 #else
         log.Should().NotContain("[DEBUG]").And.NotContain("[WARN]").And.NotContain("[INFO]").And.NotContain("[VERBOSE]");
 #endif

@@ -1,0 +1,148 @@
+using System.Collections.Immutable;
+using System.Data;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Microsoft.Data.SqlClient;
+using SqlXmlAnalyzer.Application.Collection;
+using SqlXmlAnalyzer.Application.Experiments;
+
+if (args.Length != 3 || !Guid.TryParseExact(args[2], "N", out _) || !System.Text.RegularExpressions.Regex.IsMatch(args[0], @"^\(localdb\)\\SxaExperiment_G4_[0-9a-f]{32}$")) throw new ArgumentException("Owned isolated LocalDB instance required.");
+Directory.CreateDirectory(args[1]);
+string database = "SxaExperiment_G4_" + Guid.NewGuid().ToString("N");
+var connectionString = new SqlConnectionStringBuilder { DataSource = args[0], InitialCatalog = "master", IntegratedSecurity = true, TrustServerCertificate = true, Pooling = false };
+await using var admin = new SqlConnection(connectionString.ConnectionString); await admin.OpenAsync();
+async Task Execute(string sql) { using var c = admin.CreateCommand(); c.CommandText = sql; c.CommandTimeout = 30; await c.ExecuteNonQueryAsync(); }
+var results = new List<object>(); bool created = false, success = false;
+void Require(bool passed, string name) { results.Add(new { Name = name, Passed = passed }); if (!passed) throw new InvalidOperationException("Acceptance failed: " + name); }
+var profile = new EvidenceConnection { Server = args[0], Database = database, TrustServerCertificate = true };
+try
+{
+    await Execute($"CREATE DATABASE [{database}]"); created = true; await admin.ChangeDatabaseAsync(database);
+    await Execute("""
+        CREATE TABLE dbo.Items(Id int NOT NULL PRIMARY KEY, Payload nvarchar(200) NOT NULL);
+        INSERT dbo.Items SELECT TOP (2000) CONVERT(int,ROW_NUMBER() OVER(ORDER BY (SELECT NULL))),REPLICATE(N'x',100) FROM sys.all_objects a CROSS JOIN sys.all_objects b;
+        UPDATE STATISTICS dbo.Items WITH FULLSCAN;
+        CREATE TABLE dbo.[logical reads 999](Id int NOT NULL PRIMARY KEY);
+        INSERT dbo.[logical reads 999] VALUES(1);
+        CREATE USER sxa_experiment_reader WITHOUT LOGIN;
+        GRANT CONNECT,SELECT,VIEW DEFINITION,SHOWPLAN TO sxa_experiment_reader;
+        """);
+    await Execute("CREATE VIEW dbo.UntrustedView AS SELECT Id FROM dbo.Items");
+    using (var permissions = admin.CreateCommand())
+    {
+        permissions.CommandText = "EXECUTE AS USER='sxa_experiment_reader'; SELECT permission_name FROM sys.fn_my_permissions(NULL,'DATABASE'); REVERT;";
+        using var permissionReader = await permissions.ExecuteReaderAsync();
+        while (await permissionReader.ReadAsync()) Console.WriteLine("Fixture permission: " + permissionReader.GetString(0));
+    }
+    var factory = new SqlExperimentSessionFactory();
+    var target = await factory.ProbeAsync(profile, "sxa_experiment_reader", default);
+    var definition = new ExperimentDefinition(target, "sxa_experiment_reader", new("A", "SELECT Id FROM dbo.Items WHERE Id=@id"), new("B", "SELECT Id FROM dbo.Items WHERE Id+0=@id"),
+        [new("one", [new("@id", SqlDbType.Int, JsonSerializer.SerializeToElement(1))]), new("many", [new("@id", SqlDbType.Int, JsonSerializer.SerializeToElement(1000))])])
+        { TestTargetConfirmed = true, CandidatesReviewed = true, DataStateDeclaration = "Owned 2000-row fixture; no external writers", SemanticEvidenceNote = "Fixture checks candidate results independently; performance does not prove equivalence" };
+    var complete = await new PerformanceExperimentRunner(factory).RunAsync(profile, definition);
+    await File.WriteAllTextAsync(Path.Combine(args[1], "debug-report.json"), JsonSerializer.Serialize(complete, new JsonSerializerOptions { WriteIndented = true }));
+    Require(complete.State == ExperimentState.Completed, "complete-two-parameter-experiment");
+    Require(complete.Samples.Count(s => s.Entry.Mode == ExperimentMode.Measurement) == 28 && complete.Samples.Count(s => s.Entry.Mode == ExperimentMode.ActualPlan && s.ActualPlan != null) == 4, "separate-actual-plans");
+    Require(complete.Samples.All(s => s.FullyConsumed && s.CleanupConfirmed && s.Rows == 1), "full-consumption-and-server-idle");
+    Require(complete.Samples.Where(s => s.Entry.Mode == ExperimentMode.Measurement).All(s => s.Metrics?.CpuMs != null && s.Metrics.LogicalReads > 0), "server-metrics-present");
+    var path = Path.Combine(args[1], "complete-" + Guid.NewGuid().ToString("N") + ".sqlexperiment"); await ExperimentArchive.SaveAsync(path, complete);
+    var reopened = await ExperimentArchive.LoadAsync(path); Require(reopened.DefinitionHash == complete.DefinitionHash && reopened.Samples.Length == 36, "archive-reopen");
+    string share = ExperimentArchive.CreateSharePreview(complete); Require(!share.Contains(database) && !share.Contains("dbo.Items") && !share.Contains("SELECT Id"), "share-allowlist");
+    var simple = definition with { A = new("A", "SELECT Id,Payload FROM dbo.Items"), B = new("B", "SELECT Id,Payload FROM dbo.Items"), Parameters = [new("none", [])], Warmups = 0, Repetitions = 1, CaptureActualPlans = false };
+    var rows = await new PerformanceExperimentRunner(factory).RunAsync(profile, simple with { MaximumRows = 1 });
+    Require(rows.State == ExperimentState.Failed && rows.Samples[0].Status == ExperimentSampleStatus.BudgetExceeded && !rows.Samples[0].FullyConsumed && rows.Samples[1].Status == ExperimentSampleStatus.NotRun && rows.Samples[0].CleanupConfirmed, "row-budget-stops-server-and-next-sample");
+    ExperimentArchive.Validate(rows);
+    var bytes = await new PerformanceExperimentRunner(factory).RunAsync(profile, simple with { MaximumResultBytes = 1024 });
+    Require(bytes.Samples[0].Status == ExperimentSampleStatus.BudgetExceeded && bytes.Samples[1].Status == ExperimentSampleStatus.NotRun && bytes.Samples[0].CleanupConfirmed, "byte-budget-stops-server");
+    string heavy = "SELECT COUNT_BIG(*) FROM dbo.Items a CROSS JOIN dbo.Items b CROSS JOIN dbo.Items c CROSS JOIN dbo.Items d";
+    var slow = simple with { A = new("A", heavy), B = new("B", heavy), CommandTimeoutSeconds = 1 };
+    var timed = await new PerformanceExperimentRunner(factory).RunAsync(profile, slow);
+    Require(timed.Samples[0].Status == ExperimentSampleStatus.Timeout && timed.Samples[0].CleanupConfirmed && timed.Samples[1].Status == ExperimentSampleStatus.NotRun, "timeout-confirms-server-idle");
+    async Task<int> FindExecutionAsync()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (true)
+        {
+            using var find = admin.CreateCommand();
+            find.CommandText = "SELECT TOP (1) r.session_id FROM sys.dm_exec_requests r JOIN sys.dm_exec_sessions s ON s.session_id=r.session_id CROSS APPLY sys.dm_exec_sql_text(r.sql_handle) q WHERE s.program_name='SqlXmlAnalyzer.ControlledExperiment' AND q.text LIKE '%COUNT_BIG%'";
+            object? value = await find.ExecuteScalarAsync(deadline.Token);
+            if (value != null) return Convert.ToInt32(value);
+            await Task.Delay(20, deadline.Token);
+        }
+    }
+    var disconnectedRun = new PerformanceExperimentRunner(factory).RunAsync(profile, slow with { CommandTimeoutSeconds = 10 });
+    int executionSpid = await FindExecutionAsync(); await Execute($"KILL {executionSpid}");
+    var disconnected = await disconnectedRun;
+    Require(disconnected.State == ExperimentState.Failed && disconnected.Samples[0].Status != ExperimentSampleStatus.Completed && disconnected.Samples[1].Status == ExperimentSampleStatus.NotRun, "execution-connection-loss-stops-schedule");
+    var uncertainRunner = new PerformanceExperimentRunner(factory);
+    var uncertainRun = uncertainRunner.RunAsync(profile, slow with { CommandTimeoutSeconds = 2 });
+    executionSpid = await FindExecutionAsync();
+    int observerSpid;
+    using (var observer = admin.CreateCommand())
+    {
+        observer.CommandText = "SELECT session_id FROM sys.dm_exec_sessions WHERE program_name='SqlXmlAnalyzer.ControlledExperiment' AND session_id<>@execution";
+        observer.Parameters.Add("@execution", SqlDbType.Int).Value = executionSpid;
+        observerSpid = Convert.ToInt32(await observer.ExecuteScalarAsync());
+    }
+    await Execute($"KILL {observerSpid}"); var uncertain = await uncertainRun;
+    Require(uncertain.State == ExperimentState.Failed && uncertain.Samples[0].Status == ExperimentSampleStatus.CleanupUncertain && uncertain.Samples[1].Status == ExperimentSampleStatus.NotRun, "observer-loss-fails-closed");
+    bool retryBlocked = false;
+    try { await uncertainRunner.RunAsync(profile, simple); } catch (InvalidDataException) { retryBlocked = true; }
+    Require(retryBlocked, "uncertain-cleanup-blocks-retry");
+    using (var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(700)))
+    {
+        var canceled = await new PerformanceExperimentRunner(factory).RunAsync(profile, slow with { CommandTimeoutSeconds = 30 }, token: cancel.Token);
+        Require(canceled.State == ExperimentState.Canceled && canceled.Samples[0].CleanupConfirmed && canceled.Samples[1].Status == ExperimentSampleStatus.NotRun, "user-cancel-confirms-server-idle");
+    }
+    var failed = await new PerformanceExperimentRunner(factory).RunAsync(profile, simple with { A = new("A", "SELECT 1/0"), B = new("B", "SELECT 1/0") });
+    Require(failed.State == ExperimentState.Failed && failed.Samples[0].Status == ExperimentSampleStatus.Failed && failed.Samples[0].CleanupConfirmed, "runtime-error-retained");
+    var view = await new PerformanceExperimentRunner(factory).RunAsync(profile, simple with { A = new("A", "SELECT Id FROM dbo.UntrustedView") });
+    Require(view.State == ExperimentState.Failed && view.Samples.All(s => !s.FullyConsumed), "indirect-view-rejected");
+    var wrong = await new PerformanceExperimentRunner(factory).RunAsync(profile, simple with { Target = target with { DatabaseGuid = Guid.NewGuid().ToString() } });
+    Require(wrong.State == ExperimentState.Failed && wrong.Samples.All(s => !s.FullyConsumed), "changed-target-rejected");
+    await Execute("GRANT UPDATE TO sxa_experiment_reader");
+    bool excessiveRejected = false;
+    try { await factory.ProbeAsync(profile, "sxa_experiment_reader", default); } catch (InvalidDataException) { excessiveRejected = true; }
+    finally { await Execute("REVOKE UPDATE FROM sxa_experiment_reader"); }
+    Require(excessiveRejected, "write-capable-principal-rejected");
+    // Validate localization against messages produced by the actual engine.
+    foreach (string language in new[] { "us_english", "简体中文" })
+    {
+        var messages = new List<string>(); void Info(object sender, SqlInfoMessageEventArgs e) { foreach (SqlError error in e.Errors) messages.Add(error.Message); }
+        admin.InfoMessage += Info;
+        try
+        {
+            await Execute($"SET LANGUAGE N'{language}'; SET STATISTICS IO ON; SET STATISTICS TIME ON;"); messages.Clear();
+            await Execute("SELECT SUM(Id) FROM dbo.Items");
+            var metrics = ExperimentMessageParser.Parse(messages, 1);
+            await File.WriteAllTextAsync(Path.Combine(args[1], language == "us_english" ? "messages-en.json" : "messages-zh.json"), JsonSerializer.Serialize(messages));
+            Require(metrics.CpuMs.HasValue && metrics.LogicalReads > 0, "localized-statistics-" + language);
+            messages.Clear();
+            await Execute("SELECT SUM(Id) FROM dbo.[logical reads 999]");
+            var namedMetrics = ExperimentMessageParser.Parse(messages, 1);
+            Require(namedMetrics.CpuMs.HasValue && namedMetrics.LogicalReads is > 0 and < 999, "identifier-is-not-statistics-" + language);
+        }
+        finally { admin.InfoMessage -= Info; await Execute("SET STATISTICS IO OFF; SET STATISTICS TIME OFF; SET LANGUAGE us_english;"); }
+    }
+    var now = DateTimeOffset.UtcNow;
+    var request = new CollectionRequest(now.AddHours(-1), now) { History = false, RecentPlans = false, Schema = "dbo", Table = "Items" };
+    var before = await new SqlServerEvidenceCollector().CollectAsync(profile, request, default);
+    await Execute("CREATE INDEX IX_Items_Payload ON dbo.Items(Payload)"); // Test fixture simulates a manual external change; product never executes DDL.
+    now = DateTimeOffset.UtcNow;
+    var after = await new SqlServerEvidenceCollector().CollectAsync(profile, request with { ToUtc = now }, default);
+    var indexed = await new PerformanceExperimentRunner(factory).RunAsync(profile, simple with { MaximumRows = 3000, ManualIndexChange = new("External fixture index change", before, after) });
+    Require(indexed.State == ExperimentState.Completed && indexed.Definition.ManualIndexChange != null, "manual-index-evidence-attached");
+    await ExperimentArchive.SaveAsync(Path.Combine(args[1], "manual-index-" + Guid.NewGuid().ToString("N") + ".sqlexperiment"), indexed);
+    await using (var verify = new SqlConnection(connectionString.ConnectionString))
+    {
+        await verify.OpenAsync(); await verify.ChangeDatabaseAsync(database);
+        using var command = verify.CreateCommand(); command.CommandText = "SELECT COUNT(*) FROM dbo.Items";
+        Require(Convert.ToInt32(await command.ExecuteScalarAsync()) == 2000, "fixture-data-unchanged");
+    }
+    success = true;
+}
+finally
+{
+    if (created) { await admin.ChangeDatabaseAsync("master"); await Execute($"ALTER DATABASE [{database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{database}]"); }
+    await File.WriteAllTextAsync(Path.Combine(args[1], "summary.json"), JsonSerializer.Serialize(new { RunId = args[2], Passed = success, Server = args[0], Database = database, DatabaseRemoved = created, Cases = results, ApplicationSha256 = Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(typeof(PerformanceExperimentRunner).Assembly.Location))) }, new JsonSerializerOptions { WriteIndented = true }));
+}

@@ -73,6 +73,8 @@ namespace SqlXmlAnalyzer
             _ruleConfiguration = configuration ?? new Core.Configuration.RuleConfigurationSession();
             if (_ruleConfiguration.Current != null) ViewModel.PlanWorkspace.SetActiveConfiguration(_ruleConfiguration.Current.Fingerprint);
             NavigationRail.RuleConfigurationClicked += OpenRuleConfiguration;
+            NavigationRail.DatabaseEvidenceClicked += OpenDatabaseEvidence;
+            NavigationRail.ExperimentClicked += OpenExperiments;
             ViewModel.ShowMessageBox = msg => MessageBox.Show(msg);
             this.DataContext = ViewModel;
             _temporaryFileManager = temporaryFileManager ?? new TemporaryFileManager();
@@ -311,7 +313,14 @@ namespace SqlXmlAnalyzer
                     DeadlockWorkspace.GraphCanvas,
                     DeadlockWorkspace.ProcessesList,
                     DeadlockWorkspace.ResourcesList,
-                    _deadlockGraphState);
+                    _deadlockGraphState,
+                    ViewModel.DeadlockWorkspace.CaptureLinkSelection,
+                    DeadlockWorkspace.OpenEvidence,
+                    target =>
+                    {
+                        if (target is DeadlockProcess process) ViewModel.DeadlockWorkspace.SelectProcess(process);
+                        else if (target is LockResource resource) ViewModel.DeadlockWorkspace.SelectResource(resource);
+                    });
             _deadlockViewportUiActionService =
                 new DeadlockViewportUiActionService(
                     effectiveDeadlockGraphViewportService,

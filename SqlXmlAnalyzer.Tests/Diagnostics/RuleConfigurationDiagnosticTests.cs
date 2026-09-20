@@ -83,7 +83,7 @@ public sealed class RuleConfigurationDiagnosticTests : IDisposable
         output.ToString().Should().BeEmpty();
         foreach (string log in new[] { error.ToString(), File.ReadAllText(logPath) })
         {
-            log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("private-config-marker").And.NotContain("future-mode");
+            log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("private-config-marker").And.NotContain("future-mode");
 #if DEBUG
             log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

@@ -113,7 +113,7 @@ public sealed class SimulationDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (string log in new[] { File.ReadAllText(path), stderr.ToString() })
         {
-            log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("[db]").And.NotContain("[K]=1").And.NotContain("[K]=(1)");
+            log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("[db]").And.NotContain("[K]=1").And.NotContain("[K]=(1)");
 #if DEBUG
             log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

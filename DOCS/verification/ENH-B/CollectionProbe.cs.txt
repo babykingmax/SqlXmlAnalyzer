@@ -1,0 +1,30 @@
+using System.Text.Json;
+using SqlXmlAnalyzer.Application.Collection;
+
+if (args.Length < 3) throw new ArgumentException("server database output.json [schema table]");
+var windowEnd = DateTimeOffset.UtcNow;
+var request = new CollectionRequest(windowEnd.AddHours(-24), windowEnd)
+{
+    Schema = args.Length > 3 ? args[3] : null,
+    Table = args.Length > 4 ? args[4] : null
+};
+var capture = await new SqlServerEvidenceCollector().CollectAsync(new EvidenceConnection
+{
+    Server = args[0], Database = args[1], TrustServerCertificate = args.Contains("--trust-test-certificate")
+}, request, CancellationToken.None);
+EvidenceArchive.Validate(capture);
+var result = new
+{
+    ArchiveValidation = "Passed",
+    capture.CaptureId, capture.StartedUtc, capture.FinishedUtc, capture.Status, capture.Database,
+    capture.Request, UniqueQueries = capture.History.Select(h => h.QueryId).Distinct().Count(),
+    capture.Capabilities, capture.Notices, HistoryBuckets = capture.History.Count, PlanCount = capture.Plans.Count,
+    CatalogColumns = capture.Catalog?.Columns.Count, CatalogIndexes = capture.Catalog?.Indexes.Count,
+    CatalogStatistics = capture.Catalog?.Statistics.Count, HistogramSteps = capture.Catalog?.Histogram.Count,
+    CatalogComplete = capture.Catalog?.CompleteVisibility,
+    Assembly = typeof(SqlServerEvidenceCollector).Assembly.GetName().Version?.ToString(),
+    AssemblySha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(typeof(SqlServerEvidenceCollector).Assembly.Location)))
+};
+await File.WriteAllTextAsync(args[2], JsonSerializer.Serialize(result, new JsonSerializerOptions { WriteIndented = true }));
+Console.WriteLine($"Status={capture.Status} History={capture.History.Count} Plans={capture.Plans.Count} Catalog={capture.Catalog != null}");
+Environment.ExitCode = capture.Status == CaptureStatus.Failed ? 1 : 0;

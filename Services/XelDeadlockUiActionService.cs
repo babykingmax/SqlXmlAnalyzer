@@ -44,6 +44,7 @@ namespace SqlXmlAnalyzer.Services
         public async Task AnalyzeXelFileAsync(string filePath)
         {
             Core.Services.AnalysisSession session = _analysisSessions.Begin();
+            using var operationScope = SqlXmlAnalyzer.Core.Diagnostics.LogContext.Push(operationId: session.OperationId, module: "Analysis");
             ClearEvents();
             try
             {

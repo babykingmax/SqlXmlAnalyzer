@@ -11,7 +11,17 @@ public sealed class ApplicationLoggerProvider(IUnexpectedErrorReporter? unexpect
 
     private sealed class ApplicationLogger(string category, IUnexpectedErrorReporter? unexpectedErrors) : ILogger
     {
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull
+        {
+            Guid? operationId = null, incidentId = null;
+            if (state is IEnumerable<KeyValuePair<string, object?>> fields)
+                foreach (var field in fields)
+                {
+                    if (field.Key == "OperationId" && Guid.TryParse(field.Value?.ToString(), out var operation)) operationId = operation;
+                    if (field.Key == "IncidentId" && Guid.TryParse(field.Value?.ToString(), out var incident)) incidentId = incident;
+                }
+            return LogContext.Push(operationId, incidentId, category);
+        }
         public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) =>
             logLevel != Microsoft.Extensions.Logging.LogLevel.None && Logger.IsEnabled(Map(logLevel));
 
@@ -27,15 +37,8 @@ public sealed class ApplicationLoggerProvider(IUnexpectedErrorReporter? unexpect
                 ExceptionPolicy.Describe(formattingError, "LogFormatter", unexpectedErrors);
                 message = $"{category}: 日志格式化失败";
             }
-            switch (Map(logLevel))
-            {
-                case SqlXmlAnalyzer.LogLevel.Critical: Logger.Critical(message, exception); break;
-                case SqlXmlAnalyzer.LogLevel.Error:
-                    if (exception == null) Logger.Error(message); else Logger.Error(message, exception);
-                    break;
-                case SqlXmlAnalyzer.LogLevel.Warning: Logger.Warning(message); break;
-                default: Logger.Debug(message); break;
-            }
+            using var context = LogContext.Push(module: category);
+            Logger.Event(Map(logLevel), $"PROVIDER_{eventId.Id}", message, exception);
         }
 
         private static SqlXmlAnalyzer.LogLevel Map(Microsoft.Extensions.Logging.LogLevel level) => level switch

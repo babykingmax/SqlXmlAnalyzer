@@ -31,6 +31,9 @@ namespace SqlXmlAnalyzer.CLI
         {
             Console.OutputEncoding = new UTF8Encoding(false);
             SqlXmlAnalyzer.Logger.Initialize();
+            using var operation = LogContext.BeginOperation("CLI.Main");
+            // Embedded callers (including tests) must not attach a debugger to their host.
+            using var crashSession = System.Reflection.Assembly.GetEntryAssembly() == typeof(Program).Assembly ? CrashCaptureSession.Start() : null;
             using var handlers = new GlobalExceptionHandlers();
             using var cancellation = new System.Threading.CancellationTokenSource();
             ConsoleCancelEventHandler cancelHandler = (_, e) =>
@@ -45,13 +48,20 @@ namespace SqlXmlAnalyzer.CLI
             }
             catch (Exception exception)
             {
-                Console.Error.WriteLine($"[ERROR] {ExceptionPolicy.Describe(exception, "CLI.Main")}");
+                if (ExceptionPolicy.IsExpected(exception)) ExceptionPolicy.Describe(exception, "CLI.Main");
+                else if (System.Reflection.Assembly.GetEntryAssembly() == typeof(Program).Assembly)
+                    new FatalExceptionBoundary().Handle(exception, "CLI.Main", () => { }, Environment.Exit);
+                else ExceptionPolicy.Fatal(exception, "CLI.Main");
                 return exception is OperationCanceledException ? 130 : 1;
             }
             finally { Console.CancelKeyPress -= cancelHandler; SqlXmlAnalyzer.Logger.Flush(); }
         }
 
         private static int Run(string[] args, System.Threading.CancellationToken cancellationToken)
+            => RunCore(args, cancellationToken);
+
+        internal static int RunCore(string[] args, System.Threading.CancellationToken cancellationToken,
+            Func<string, IEnumerable<string>?, System.Threading.CancellationToken, IReadOnlyList<string>>? collectPlanFiles = null)
         {
             if (cancellationToken.IsCancellationRequested) return CancelledExit();
             DocumentReadOptions readOptions;
@@ -80,6 +90,8 @@ namespace SqlXmlAnalyzer.CLI
                 Console.Error.WriteLine("INPUT_OPTIONS_INVALID: 读取选项无效，请检查文件路径、JSON 字段及正数预算。");
                 return 2;
             }
+            if (args.Length > 0 && args[0] == "compare-baseline")
+                return CompareBaselineCommand.Run(args.Skip(1).ToArray(), readOptions, cancellationToken, readOptionsPath);
             if (args.Length > 0 && args[0] == "read")
             {
                 if (args.Length != 2) { Console.Error.WriteLine("用法: read <path> [--read-options limits.json]"); return 2; }
@@ -223,7 +235,16 @@ namespace SqlXmlAnalyzer.CLI
             }
             else if (Directory.Exists(path))
             {
-                filesToScan.AddRange(CollectPlanFiles(path, additionalExcludePatterns, cancellationToken));
+                try
+                {
+                    filesToScan.AddRange((collectPlanFiles ?? CollectPlanFiles)(path, additionalExcludePatterns, cancellationToken));
+                }
+                catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+                {
+                    ExceptionPolicy.Describe(exception, "CLI.CollectPlanFiles");
+                    Console.Error.WriteLine("INPUT_COLLECTION_INCOMPLETE: 目录扫描不完整，未生成通过结果；请检查访问权限及存储状态。");
+                    return 1;
+                }
             }
             else
             {
@@ -603,6 +624,7 @@ namespace SqlXmlAnalyzer.CLI
             Console.WriteLine("脱敏副本: SqlXmlAnalyzer.CLI redact input.sqlplan --output new-redacted.sqlplan");
             Console.WriteLine(OutputPrivacy.RawNotice);
             Console.WriteLine("用法: SqlXmlAnalyzer.CLI [选项]");
+            Console.WriteLine("新增离线命令: compare-baseline <旧计划/目录/基线.json> <新计划/目录> [--format json|text|junit] [--fail-on Info|Warning|Critical|None]");
             Console.WriteLine();
             Console.WriteLine("选项:");
             Console.WriteLine("  -p, --path <路径>          执行计划文件 (.sqlplan) 或包含计划文件的目录路径 (必须项)");

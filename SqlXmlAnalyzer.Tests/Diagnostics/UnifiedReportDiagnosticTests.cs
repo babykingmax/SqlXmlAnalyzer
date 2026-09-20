@@ -57,9 +57,9 @@ public sealed class UnifiedReportDiagnosticTests : IDisposable
         output.ToString().Should().BeEmpty();
         foreach (string log in new[] { error.ToString(), File.ReadAllText(path) })
         {
-            log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain(Privacy.PlanRedactionServiceTests.Marker);
+            log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain(Privacy.PlanRedactionServiceTests.Marker);
 #if DEBUG
-            log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
+            log.Should().Contain("[DEBUG]").And.NotContain("[WARN]");
 #else
             log.Should().NotContain("[DEBUG]").And.NotContain("[WARN]").And.NotContain("[INFO]");
 #endif

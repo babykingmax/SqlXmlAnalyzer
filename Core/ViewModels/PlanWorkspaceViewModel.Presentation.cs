@@ -116,6 +116,7 @@ public sealed partial class PlanWorkspaceViewModel
 
     private void RefreshPresentationSelection()
     {
+        RefreshOfflineFacts();
         var queryPlanSource = Selection?.Choice.QueryPlan is { } plan ? Model?.GetQueryPlanSource(plan.Key) : null;
         ScopeWarnings = queryPlanSource == null ? [] : queryPlanSource.Elements(queryPlanSource.Name.Namespace + "Warnings")
             .Elements().Select(warning => "查询计划采集警告：" + warning.Name.LocalName

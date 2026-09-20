@@ -113,7 +113,7 @@ public partial class RuleEngine
         {
             var setting = FindConfiguration(rule);
             return new RuleConfigurationSnapshot(_metadata[rule].RuleId, setting?.Enabled ?? true, setting?.SeverityOverride);
-        }), capabilities, cancellationToken);
+        }), capabilities, cancellationToken, ConfigurationLoadResult.Document?.WaitThresholds);
 
     private static RuleAnalysisContext CreateInvocation(PlanAnalysisContext analysis, RuleMetadata metadata,
         XElement source, XElement legacy, XNamespace ns, PlanDocument? identities)

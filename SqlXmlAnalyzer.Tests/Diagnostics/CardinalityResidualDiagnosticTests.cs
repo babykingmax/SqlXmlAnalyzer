@@ -108,7 +108,7 @@ public sealed class CardinalityResidualDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (string log in new[] { File.ReadAllText(path), stderr.ToString() })
         {
-            log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.Contain("synthetic-imp14-error")
+            log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.Contain("synthetic-imp14-error")
                 .And.NotContain("secret-invalid-estimate").And.NotContain("secret-table").And.NotContain("secret-column").And.NotContain("secret-sql");
 #if DEBUG
             log.Should().Contain("[DEBUG]").And.Contain("[WARN]").And.Contain("IMP-14:");

@@ -13,6 +13,7 @@ public sealed class WindowsMiniDumpWriter : ICrashDumpWriter
     private readonly TimeSpan _timeout;
 
     public WindowsMiniDumpWriter() : this(CaptureNative, TimeSpan.FromSeconds(30)) { }
+    internal WindowsMiniDumpWriter(TimeSpan timeout) : this(CaptureNative, timeout) { }
 
     internal WindowsMiniDumpWriter(Action<FileStream> capture, TimeSpan timeout)
     {
@@ -39,6 +40,8 @@ public sealed class WindowsMiniDumpWriter : ICrashDumpWriter
                     _capture(stream);
                     stream.Flush(flushToDisk: true);
                 }
+                MinidumpValidator.Validate(temporary);
+                if (new FileInfo(temporary).Length > 500L * 1024 * 1024) throw new IOException("Dump exceeds the incident storage budget.");
                 lock (stateGate)
                 {
                     if (!canceled)

@@ -69,6 +69,7 @@ namespace SqlXmlAnalyzer.Services
             var result = Apply(documentResult, _drawGraphAsync == null);
             if (_drawGraphAsync != null) await _drawGraphAsync(documentResult.Analysis.Graph, token);
             token.ThrowIfCancellationRequested();
+            _viewModel.DeadlockWorkspace.FinishInitialSelection(documentResult.Document, documentResult.Analysis);
             return result;
         }
 
@@ -97,7 +98,11 @@ namespace SqlXmlAnalyzer.Services
             }
 
             _stepBadges.Clear();
-            if (drawGraph) _drawGraph(analysis.Graph);
+            if (drawGraph)
+            {
+                _drawGraph(analysis.Graph);
+                _viewModel.DeadlockWorkspace.FinishInitialSelection(documentResult.Document, analysis);
+            }
             _mainTabControl.SelectedIndex = 0;
 
             foreach (string warning in analysis.Warnings)

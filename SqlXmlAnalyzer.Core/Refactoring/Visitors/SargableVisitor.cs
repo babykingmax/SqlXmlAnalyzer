@@ -159,6 +159,11 @@ namespace SqlXmlAnalyzer.Core.Refactoring.Visitors
         private BooleanExpression? OptimizeComparison(BooleanComparisonExpression? node)
         {
             if (node == null) return null;
+            if (NullReplacementSafety.IsReplacement(node.FirstExpression) || NullReplacementSafety.IsReplacement(node.SecondExpression))
+            {
+                NullReplacementSafety.RecordSkip(_context, "REF_RULE_003_SARGABLE");
+                return node;
+            }
 
             // Apply left-right normalization: column/function always on the left, constant/literal on the right
             if (IsLiteralOrConstant(node.FirstExpression) && !IsLiteralOrConstant(node.SecondExpression))
@@ -192,12 +197,6 @@ namespace SqlXmlAnalyzer.Core.Refactoring.Visitors
                 return optimizedConvert;
             }
 
-            // D. Check ISNULL or COALESCE optimizations
-            if (TryOptimizeIsNull(node.FirstExpression, node.SecondExpression, node.ComparisonType, out var optimizedIsNull))
-            {
-                return optimizedIsNull;
-            }
-
             // E. Check DATEADD optimizations
             if (TryOptimizeDateAdd(node.FirstExpression, node.SecondExpression, node.ComparisonType, out var optimizedDateAdd))
             {
@@ -227,90 +226,8 @@ namespace SqlXmlAnalyzer.Core.Refactoring.Visitors
 
         private BooleanExpression OptimizeInPredicate(InPredicate inPred)
         {
-            if (TryGetIsNullFunctionPattern(inPred.Expression, out var colRef, out var defaultValue))
-            {
-                if (defaultValue != null && inPred.Values != null && inPred.Values.Count > 0)
-                {
-                    if (!IsLiteralOrConstant(defaultValue))
-                    {
-                        return inPred;
-                    }
-
-                    foreach (var val in inPred.Values)
-                    {
-                        if (!IsLiteralOrConstant(val))
-                        {
-                            return inPred;
-                        }
-
-                        if (defaultValue is StringLiteral strDefault && val is StringLiteral strVal)
-                        {
-                            if (!string.Equals(strDefault.Value, strVal.Value, StringComparison.Ordinal))
-                            {
-                                string t1 = strDefault.Value.TrimEnd(' ');
-                                string t2 = strVal.Value.TrimEnd(' ');
-                                if (string.Equals(t1, t2, StringComparison.OrdinalIgnoreCase))
-                                {
-                                    return inPred;
-                                }
-                            }
-                        }
-                    }
-
-                    bool hasDefault = false;
-                    foreach (var val in inPred.Values)
-                    {
-                        if (AreValuesEqual(defaultValue, val))
-                        {
-                            hasDefault = true;
-                            break;
-                        }
-                    }
-
-                    var newInPred = new InPredicate
-                    {
-                        Expression = CloneColumnReference(colRef),
-                        NotDefined = inPred.NotDefined
-                    };
-                    foreach (var val in inPred.Values)
-                    {
-                        newInPred.Values.Add(val);
-                    }
-
-                    bool isNotIn = inPred.NotDefined;
-
-                    if (isNotIn == hasDefault)
-                    {
-                        return new BooleanBinaryExpression
-                        {
-                            BinaryExpressionType = BooleanBinaryExpressionType.And,
-                            FirstExpression = newInPred,
-                            SecondExpression = new BooleanIsNullExpression
-                            {
-                                Expression = CloneColumnReference(colRef),
-                                IsNot = true
-                            }
-                        };
-                    }
-                    else
-                    {
-                        return new BooleanParenthesisExpression
-                        {
-                            Expression = new BooleanBinaryExpression
-                            {
-                                BinaryExpressionType = BooleanBinaryExpressionType.Or,
-                                FirstExpression = newInPred,
-                                SecondExpression = new BooleanIsNullExpression
-                                {
-                                    Expression = CloneColumnReference(colRef),
-                                    IsNot = false
-                                }
-                            }
-                        };
-                    }
-                }
-            }
-
+            if (NullReplacementSafety.IsReplacement(inPred.Expression))
+                NullReplacementSafety.RecordSkip(_context, "REF_RULE_003_SARGABLE");
             return inPred;
         }
 
@@ -413,60 +330,6 @@ namespace SqlXmlAnalyzer.Core.Refactoring.Visitors
                         }
                     }
                 }
-            }
-
-            return false;
-        }
-
-        private bool TryGetIsNullFunctionPattern(ScalarExpression? expr, out ColumnReferenceExpression? colRef, out ScalarExpression? defaultValue)
-        {
-            colRef = null;
-            defaultValue = null;
-
-            if (expr is FunctionCall funcCall && funcCall.FunctionName != null)
-            {
-                string funcName = funcCall.FunctionName.Value;
-                if (string.Equals(funcName, "ISNULL", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (funcCall.Parameters != null &&
-                        funcCall.Parameters.Count == 2 &&
-                        funcCall.Parameters[0] is ColumnReferenceExpression col)
-                    {
-                        colRef = col;
-                        defaultValue = funcCall.Parameters[1];
-                        return true;
-                    }
-                }
-            }
-            else if (expr is CoalesceExpression coalesce)
-            {
-                if (coalesce.Expressions != null &&
-                    coalesce.Expressions.Count == 2 &&
-                    coalesce.Expressions[0] is ColumnReferenceExpression col)
-                {
-                    colRef = col;
-                    defaultValue = coalesce.Expressions[1];
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private bool AreValuesEqual(ScalarExpression? a, ScalarExpression? b)
-        {
-            if (a == null || b == null)
-            {
-                return false;
-            }
-
-            if (a is StringLiteral strA && b is StringLiteral strB)
-            {
-                return string.Equals(strA.Value, strB.Value, StringComparison.Ordinal);
-            }
-
-            if (TryGetNumericValue(a, out decimal valA) && TryGetNumericValue(b, out decimal valB))
-            {
-                return valA == valB;
             }
 
             return false;
@@ -842,71 +705,6 @@ namespace SqlXmlAnalyzer.Core.Refactoring.Visitors
                                 SecondExpression = nextLiteral
                             };
                             return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-
-        private bool TryOptimizeIsNull(
-            ScalarExpression? potentialIsNull,
-            ScalarExpression? comparisonExpr,
-            BooleanComparisonType comparisonType,
-            out BooleanExpression? optimized)
-        {
-            optimized = null;
-
-            if (TryGetIsNullFunctionPattern(potentialIsNull, out var columnRef, out var defaultValue))
-            {
-                if (defaultValue != null && comparisonExpr != null)
-                {
-                    if (TryEvaluateComparison(defaultValue, comparisonExpr, comparisonType, out bool satisfies))
-                    {
-                        if (!satisfies)
-                        {
-                            optimized = new BooleanParenthesisExpression
-                            {
-                                Expression = new BooleanBinaryExpression
-                                {
-                                    BinaryExpressionType = BooleanBinaryExpressionType.And,
-                                    FirstExpression = new BooleanComparisonExpression
-                                    {
-                                        ComparisonType = comparisonType,
-                                        FirstExpression = columnRef,
-                                        SecondExpression = comparisonExpr
-                                    },
-                                    SecondExpression = new BooleanIsNullExpression
-                                    {
-                                        Expression = columnRef,
-                                        IsNot = true
-                                    }
-                                }
-                            };
-                            return true;
-                        }
-                        else
-                        {
-                            optimized = new BooleanParenthesisExpression
-                            {
-                                Expression = new BooleanBinaryExpression
-                                {
-                                    BinaryExpressionType = BooleanBinaryExpressionType.Or,
-                                    FirstExpression = new BooleanComparisonExpression
-                                    {
-                                        ComparisonType = comparisonType,
-                                        FirstExpression = columnRef,
-                                        SecondExpression = comparisonExpr
-                                    },
-                                    SecondExpression = new BooleanIsNullExpression
-                                    {
-                                        Expression = columnRef,
-                                        IsNot = false
-                                    }
-                                }
-                            };
-                            return true;
-                        }
                     }
                 }
             }

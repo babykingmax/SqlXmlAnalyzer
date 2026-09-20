@@ -66,6 +66,11 @@ public class SqlRefactoringEngine : IRefactoringEngine
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (SqlXmlAnalyzer.Core.Services.SystemGeneratedPlanHint.Contains(sql))
+            {
+                _logger.LogError("SystemGeneratedPlanHint: executable rewrite is unavailable.");
+                return Failure("SYSTEM_GENERATED_PLAN_HINT: PLAN PER VALUE 是系统生成的计划元数据，仅供诊断，不能生成可执行改写；请提供原始应用 SQL。");
+            }
             if (options.MaxPasses < 1)
             {
                 _logger.LogError("Invalid refactoring pass limit.");

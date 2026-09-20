@@ -148,7 +148,7 @@ public sealed class PlanIdentityErrorContractTests : IDisposable
         }
         finally { Logger.Shutdown(); }
         string log = File.ReadAllText(logPath);
-        log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]");
+        log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]");
 #if DEBUG
         log.Should().Contain("[DEBUG]").And.Contain("[WARN]");
 #else

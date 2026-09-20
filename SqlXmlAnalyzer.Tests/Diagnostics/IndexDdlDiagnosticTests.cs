@@ -75,7 +75,7 @@ public sealed class IndexDdlDiagnosticTests : IDisposable
         stdout.ToString().Should().BeEmpty();
         foreach (string log in new[] { File.ReadAllText(path), stderr.ToString() })
         {
-            log.Should().Contain("[ERROR]").And.Contain("[CRITICAL]").And.NotContain("secret-imp15-table").And.NotContain("CREATE NONCLUSTERED");
+            log.Should().Contain("[ERROR]").And.NotContain("[CRITICAL]").And.NotContain("secret-imp15-table").And.NotContain("CREATE NONCLUSTERED");
             log.Should().NotContain("imp15review").And.NotContain("@real").And.NotContain("[literal]");
 #if DEBUG
             log.Should().Contain("[DEBUG]").And.Contain("[WARN]");

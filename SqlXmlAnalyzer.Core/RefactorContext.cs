@@ -69,6 +69,8 @@ namespace SqlXmlAnalyzer.Core
         {
             if (_safetySkips.Exists(skip => skip.RuleId == ruleId && skip.ReasonCode == reasonCode)) return;
             _safetySkips.Add(new Models.RefactorSafetySkip(ruleId, reasonCode, reason, requiredEvidence));
+            Logger.Event(LogLevel.Warning, "UNSAFE_REWRITE_SKIPPED",
+                $"Rule={Diagnostics.LogContext.Identifier(ruleId)}; Reason={Diagnostics.LogContext.Identifier(reasonCode)}");
             Warn($"[{ruleId}] 已跳过：{reason} 验证前提：{requiredEvidence}");
         }
     }

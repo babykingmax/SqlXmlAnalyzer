@@ -14,6 +14,30 @@ namespace SqlXmlAnalyzer.Tests;
 public sealed class PlanWorkspaceAsyncInteractionTests
 {
     [Fact]
+    public void Render_PropagatesSessionIdentityAcrossAsyncWorkAndRestoresCaller() => PlanGraphAsyncInteractionTests.RunSta(async () =>
+    {
+        using var parent = Core.Diagnostics.LogContext.BeginOperation("Caller");
+        var parentId = Core.Diagnostics.LogContext.Current.OperationId;
+        var (model, view, _, service, sessions) = CreateWorkspace(open: false);
+        using (sessions)
+        {
+            var observed = new List<Guid?>();
+            view.NodifyGraph.Nodes.CollectionChanged += (_, e) =>
+            {
+                if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add)
+                    observed.Add(Core.Diagnostics.LogContext.Current.OperationId);
+            };
+            var input = WorkspaceSelectionTests.Input();
+            model.PlanWorkspace.Open(input.Document!, WorkspaceSelectionTests.Report(input.Document!), [], input);
+            Core.Diagnostics.LogContext.Current.OperationId.Should().Be(parentId);
+            (await service.PendingRender).Should().BeTrue();
+            observed.Should().NotBeEmpty().And.OnlyContain(id => id == sessions.Progress.OperationId);
+            observed.Should().NotContain(parentId);
+            Core.Diagnostics.LogContext.Current.OperationId.Should().Be(parentId);
+        }
+    });
+
+    [Fact]
     public void InitialRender_KeepsStatementFactsUntilTheUserSelectsANode() => PlanGraphAsyncInteractionTests.RunSta(async () =>
     {
         var (model, view, _, service, sessions) = CreateWorkspace();
