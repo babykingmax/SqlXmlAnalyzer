@@ -1,0 +1,25 @@
+<deadlock>
+  <victim-list><victimProcess id="processA" /></victim-list>
+  <process-list>
+    <process id="processA" spid="51" currentdb="23" isolationlevel="read committed (2)" waitresource="XACT: 23:2476:0 KEY: 23:72057594049593344 (8194443284a0)">
+      <executionStack><frame procname="adhoc" line="1">UPDATE dbo.t2 SET b = b + 20 WHERE a = 1;</frame></executionStack>
+      <inputbuf>UPDATE dbo.t2 SET b = b + 20 WHERE a = 1;</inputbuf>
+    </process>
+    <process id="processB" spid="52" currentdb="23" isolationlevel="read committed (2)" waitresource="XACT: 23:2477:0 KEY: 23:72057594049593344 (61a06abd401c)">
+      <executionStack><frame procname="adhoc" line="1">UPDATE dbo.t2 SET b = b + 100 WHERE a = 2;</frame></executionStack>
+      <inputbuf>UPDATE dbo.t2 SET b = b + 100 WHERE a = 2;</inputbuf>
+    </process>
+  </process-list>
+  <resource-list>
+    <xactlock xdesIdLow="2476" xdesIdHigh="0" dbid="23" id="lockA" mode="X">
+      <UnderlyingResource><keylock hobtid="72057594049593344" dbid="23" objectname="Demo.dbo.t2" indexname="PK_t2" /></UnderlyingResource>
+      <owner-list><owner id="processB" mode="X" /></owner-list>
+      <waiter-list><waiter id="processA" mode="S" requestType="wait" /></waiter-list>
+    </xactlock>
+    <xactlock xdesIdLow="2477" xdesIdHigh="0" dbid="23" id="lockB" mode="X">
+      <UnderlyingResource><keylock hobtid="72057594049593344" dbid="23" objectname="Demo.dbo.t2" indexname="PK_t2" /></UnderlyingResource>
+      <owner-list><owner id="processA" mode="X" /></owner-list>
+      <waiter-list><waiter id="processB" mode="S" requestType="wait" /></waiter-list>
+    </xactlock>
+  </resource-list>
+</deadlock>

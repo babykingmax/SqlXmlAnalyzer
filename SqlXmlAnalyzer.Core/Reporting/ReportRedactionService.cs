@@ -66,7 +66,7 @@ public sealed class ReportRedactionService(IUnexpectedErrorReporter? unexpectedE
             {
                 // This is a structural illustration, not a reusable .xdl: remove every attribute
                 // (including names), text, comment and PI. Unknown element names block publication.
-                var known = new HashSet<string>("deadlock victim-list victimProcess process-list process executionStack frame inputbuf resource-list keylock pagelock ridlock objectlock exchangeEvent owner-list owner waiter-list waiter applicationlock metadatalock threadpool xactlock communicationBuffer mutex session transactionlock".Split(' '), StringComparer.Ordinal);
+                var known = new HashSet<string>("deadlock victim-list victimProcess process-list process executionStack frame inputbuf resource-list keylock pagelock ridlock objectlock exchangeEvent owner-list owner waiter-list waiter applicationlock metadatalock threadpool xactlock UnderlyingResource communicationBuffer mutex session transactionlock".Split(' '), StringComparer.Ordinal);
                 foreach (var element in source.Descendants())
                 {
                     token.ThrowIfCancellationRequested();

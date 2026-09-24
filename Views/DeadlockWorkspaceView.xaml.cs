@@ -122,6 +122,7 @@ namespace SqlXmlAnalyzer.Views
         public event SelectionChangedEventHandler? ResourcesSelectionChanged;
         public event SelectionChangedEventHandler? XelSelectionChanged;
         public event RoutedEventHandler? XelSearchRequested;
+        public event RoutedEventHandler? LaqEvidenceRequested;
         public event RoutedEventHandler? LocateSelectionRequested;
 
         public void OpenEvidence()
@@ -177,6 +178,8 @@ namespace SqlXmlAnalyzer.Views
             XelSelectionChanged?.Invoke(sender, e);
 
         private void XelSearch_Click(object sender, RoutedEventArgs e) => XelSearchRequested?.Invoke(sender, e);
+
+        private void LaqEvidence_Click(object sender, RoutedEventArgs e) => LaqEvidenceRequested?.Invoke(sender, e);
 
         private void ToggleLeft_Click(object sender, RoutedEventArgs e)
         {

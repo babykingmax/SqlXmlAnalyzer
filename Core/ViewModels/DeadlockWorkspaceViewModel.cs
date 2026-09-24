@@ -111,6 +111,25 @@ public sealed partial class DeadlockWorkspaceViewModel : ObservableObject
         return true;
     }
 
+    public DeadlockAnalysisOutput ApplyLaqDatabaseEvidence(IReadOnlyList<LaqDatabaseEvidence> evidence)
+    {
+        ArgumentNullException.ThrowIfNull(evidence);
+        if (_sourceChanged || SelectedEvent == null || Analysis == null)
+            throw new InvalidDataException("当前死锁事件尚未完成分析或原始 XML 已改变。");
+        var assessments = LaqAssessmentService.Assess(Analysis.Graph, evidence);
+        var patterns = DeadlockPatternAnalyzer.IdentifyPatterns(Analysis.Graph, laqAssessments: assessments);
+        var updated = Analysis with { LaqAssessments = assessments, Patterns = patterns };
+        bool hadPattern = _pattern != null;
+        _pattern = null; _selectedEvidence = null;
+        if (hadPattern) SourceTarget = null;
+        Complete(SelectedEvent.Document, updated);
+        Status += Environment.NewLine + "已导入 LAQ 数据库配置快照；该快照不证明死锁发生时某条语句实际使用 LAQ。";
+        OnPropertyChanged(nameof(Status)); OnPropertyChanged(nameof(SelectedPattern));
+        OnPropertyChanged(nameof(Evidence)); OnPropertyChanged(nameof(SelectedEvidence));
+        if (hadPattern) OnPropertyChanged(nameof(SourceTarget));
+        return updated;
+    }
+
     public void SelectPattern(DeadlockPattern pattern) => Execute(() =>
     {
         if (Analysis == null || !Analysis.Patterns.Any(p => ReferenceEquals(p, pattern)))

@@ -326,9 +326,11 @@ Debug 记录 DEBUG / WARN / ERROR / CRITICAL；Release 只记录 ERROR / CRITICA
 ## 3. 死锁分析器 (Deadlock View) 💀
 
 若您加载的是 `.xdl` 文件，界面将自动切换至死锁分析模式：
-*   **资源矩阵与死锁图**：展示进程与独立物理锁资源之间的 `Request` (请求) 与 `Owner` (持有) 关系。
+*   **资源矩阵与死锁图**：展示进程与锁资源之间的 `Request` (请求) 与 `Owner` (持有) 关系；`<xactlock>` 按外层事务 ID 锁建边，底层 KEY/RID/PAGE 用于定位对象和索引。
 *   **依赖推演**：点击“自动推演”或选择步骤，查看快照中持有/等待关系的合成解释。固定说明始终保留：这不是锁事件真实发生顺序，播放间隔也不是事件耗时。
 *   **观测与假设**：范围锁条目要求实际 Range 模式并列出证据，不能仅凭 REPEATABLE READ 或 SERIALIZABLE 判断根因。其他启发式诊断须结合完整等待环验证。
+
+分析 SQL Server 2025 的 LAQ 条件时，先从目标数据库采集 ADR、优化锁和 RCSI 配置 JSON，再在死锁工作区点击“导入 LAQ 配置…”。结果 `PossiblyActive` 表示已知条件允许 LAQ，实际是否使用仍需运行时证据；`Unknown` 表示当前证据不足或无法安全对应。文件格式、排除条件及限制见 [LAQ 与 `<xactlock>` 使用说明](DOCS/sql-server-2025-laq-xactlock.md)。
 
 **A/B 比较（IMP-08，IMP-17 已扩展）：** 缺失、无效或部分线程不完整的运行指标显示 N/A，真实 0 保留。当前按语句/对象/结构证据对照，并校验采集与执行口径；顶部不再用总成本给出改善率。详见 [IMP-17 契约及验证](DOCS/IMP-17多语句与可比性检查的AB比较.md)。
 

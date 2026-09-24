@@ -42,6 +42,7 @@
         <StackPanel DockPanel.Dock="Top" Margin="6,2">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="XEL 搜索、聚合与追溯…" Click="XelSearch_Click" Padding="8,2"/>
+                <Button DockPanel.Dock="Right" Content="导入 LAQ 配置…" Click="LaqEvidence_Click" Padding="8,2" Margin="0,0,6,0" ToolTip="导入同库 sys.databases 配置快照，重新评估 LAQ 适用条件"/>
                 <Expander Header="文件与事件来源">
                     <ScrollViewer MaxHeight="100" VerticalScrollBarVisibility="Auto"><TextBlock Text="{Binding DeadlockWorkspace.Context}" TextWrapping="Wrap" FontSize="11"/></ScrollViewer>
                 </Expander>

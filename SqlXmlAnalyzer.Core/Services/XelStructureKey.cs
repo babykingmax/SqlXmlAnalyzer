@@ -88,18 +88,40 @@ internal static class XelStructureKey
         var processIndices = ids.Select((id, i) => (id, i)).ToDictionary(p => p.id, p => p.i, StringComparer.Ordinal);
         var victims = victimNodes.Select(e => Attribute(e, "id")).ToHashSet(StringComparer.Ordinal);
         if (victims.Any(id => !processIndices.ContainsKey(id))) return Separate("受害者引用缺失");
-        if (resources.Any(r => r.Name.LocalName is not ("keylock" or "pagelock" or "ridlock" or "objectlock" or "applicationlock" or "hobtlock") ||
-            r.Attribute("dbid") == null || !r.Attributes().Any(a => a.Name.LocalName is "objectname" or "objid" or "hobtid" or "associatedObjectId" or "fileid" or "hash")))
+        static bool HasObjectIdentity(XElement element) => element.Attributes().Any(a =>
+            a.Name.LocalName is "objectname" or "objid" or "hobtid" or "associatedObjectId" or "fileid" or "hash");
+        static bool ValidXactLock(XElement resource)
+        {
+            if (resource.Attribute("dbid") == null || resource.Attribute("xdesIdLow") == null
+                || resource.Attribute("xdesIdHigh") == null) return false;
+            XElement[] wrappers = Children(resource, "UnderlyingResource").ToArray();
+            return wrappers.Length == 1 && wrappers[0].Name == "UnderlyingResource"
+                && !wrappers[0].HasAttributes && wrappers[0].HasElements
+                && wrappers[0].Nodes().All(node => node is XElement
+                    || node is XText text && string.IsNullOrWhiteSpace(text.Value))
+                && wrappers[0].Elements().All(item => item.Name.LocalName is "keylock" or "pagelock" or "ridlock" or "objectlock"
+                    && item.Attribute("dbid") != null && HasObjectIdentity(item)
+                    && item.Nodes().All(node => node is XText text && string.IsNullOrWhiteSpace(text.Value)));
+        }
+        if (resources.Any(r => r.Name.LocalName == "xactlock" ? !ValidXactLock(r)
+            : r.Name.LocalName is not ("keylock" or "pagelock" or "ridlock" or "objectlock" or "applicationlock" or "hobtlock")
+                || r.Attribute("dbid") == null || !HasObjectIdentity(r)))
             return Separate("资源类型或数据库/对象身份不足以安全聚合");
 
-        var resourceLabels = resources.Select(r => HashParts(new[] { r.Name.ToString() }.Concat(Attributes(r)))).ToArray();
+        var resourceLabels = resources.Select(r => r.Name.LocalName == "xactlock"
+            ? HashParts(new[] { r.Name.ToString() }
+                .Concat(Attributes(r).Chunk(2).Where(pair => pair[0] is not ("xdesIdLow" or "xdesIdHigh")).SelectMany(pair => pair))
+                .Concat(Children(r, "UnderlyingResource").SelectMany(wrapper => wrapper.Elements())
+                    .Select(item => HashParts(new[] { item.Name.ToString() }.Concat(Attributes(item)))).Order(StringComparer.Ordinal)))
+            : HashParts(new[] { r.Name.ToString() }.Concat(Attributes(r)))).ToArray();
         var links = new List<(int Resource, int Process, string Label)>();
         for (int r = 0; r < resources.Length; r++)
         {
             token.ThrowIfCancellationRequested();
-            if (resources[r].Elements().Any(e => e.Name.LocalName is not ("owner-list" or "waiter-list")))
+            if (resources[r].Elements().Any(e => e.Name.LocalName is not ("owner-list" or "waiter-list" or "UnderlyingResource")
+                || e.Name.LocalName == "UnderlyingResource" && resources[r].Name.LocalName != "xactlock"))
                 return Separate("资源包含未支持的依赖结构");
-            foreach (var list in resources[r].Elements())
+            foreach (var list in resources[r].Elements().Where(e => e.Name.LocalName is "owner-list" or "waiter-list"))
             foreach (var link in list.Elements())
             {
                 if (!processIndices.TryGetValue(Attribute(link, "id"), out int process) || link.HasElements ||

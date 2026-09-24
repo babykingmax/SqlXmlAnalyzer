@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-09-24 · SQL Server 2025 LAQ 与事务 ID 锁诊断
+
+- 解析死锁 XML 的 `<xactlock>` 外层 TID 锁及 `<UnderlyingResource>` 定位线索，按外层锁建立等待关系，保留底层 KEY/RID/PAGE 信息；未知底层结构在 XEL 聚合中单独成组。
+- 增加 LAQ 条件评估和数据库配置 JSON 导入。区分 `NotApplicable`、`PossiblyActive` 与 `Unknown`，并明确配置快照及死锁 XML 均不能单独证明历史语句实际使用 LAQ。
+- 加固目标表提示归属、CTE 和跨库身份判断、导入错误分类及脱敏报告；沿用未知异常 minidump 与 Debug/Release 分级日志。
+- 从本提交独立检出后，Debug、Release 完整解决方案构建各 0 警告、0 错误；Debug 全量测试 3721 通过，Release 定向回归 58 通过。验证范围与操作见 [LAQ 与 xactlock 文档](DOCS/sql-server-2025-laq-xactlock.md)。
+
 ## 2026-09-11 · 小计划完整显示与紧凑节点
 
 - 修复小计划也被三层阅读限制截断的问题：当前 QueryPlan 不超过 64 个算子时，首次完整显示全部根和深度，仍尊重用户折叠；大计划继续限制卡片数量。

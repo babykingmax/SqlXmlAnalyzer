@@ -63,6 +63,11 @@ namespace SqlXmlAnalyzer
     {
         public string SourceId { get; init; } = "";
         public string ResourceKey { get; init; } = "";
+        // An xactlock is the TID contention resource. Its nested key/page/row is
+        // context for the wait, not another owner/waiter node in the graph.
+        public string XdesIdLow { get; init; } = "";
+        public string XdesIdHigh { get; init; } = "";
+        public IReadOnlyList<UnderlyingLockResource> UnderlyingResources { get; init; } = Array.Empty<UnderlyingLockResource>();
         public IReadOnlyDictionary<string, string> RawFields { get; init; } = new Dictionary<string, string>();
         public string RawXml { get; init; } = "";
         public Core.Services.SourceLocation Source { get; init; }
@@ -75,6 +80,13 @@ namespace SqlXmlAnalyzer
     }
 
     public sealed record LockOwner(string Id, string Mode)
+    {
+        public IReadOnlyDictionary<string, string> RawFields { get; init; } = new Dictionary<string, string>();
+        public Core.Services.SourceLocation Source { get; init; }
+    }
+
+    public sealed record UnderlyingLockResource(string LockType, string ObjectName, string IndexName,
+        string Hobtid, string Dbid)
     {
         public IReadOnlyDictionary<string, string> RawFields { get; init; } = new Dictionary<string, string>();
         public Core.Services.SourceLocation Source { get; init; }
@@ -309,6 +321,8 @@ namespace SqlXmlAnalyzer
             foreach (var resource in graph.Resources)
             {
                 string label = resource.LockType + " " + resource.SourceId + " " + resource.ObjectName;
+                if (resource.LockType.Equals("xactlock", StringComparison.OrdinalIgnoreCase))
+                    label += " TID " + resource.XdesIdLow + ":" + resource.XdesIdHigh;
                 if (!string.IsNullOrEmpty(resource.IndexName)) label += " (" + resource.IndexName + ")";
                 sb.AppendLine($"    {Node("r_", resource.Id)}[\"{EscapeMermaidLabel(label)}\"]:::resource");
             }
@@ -493,53 +507,25 @@ namespace SqlXmlAnalyzer
             return false;
         }
 
-        private static bool HasBookmarkLookupPattern(DeadlockGraph graph)
+        private static LockResource[] LookupIndexClues(DeadlockGraph graph)
         {
-            if (graph == null || graph.Resources == null || graph.Processes == null) return false;
-
-            var tableGroups = graph.Resources
-                .Where(r => r != null && !string.IsNullOrEmpty(r.ObjectName))
-                .GroupBy(r => r.ObjectName.ToLowerInvariant())
-                .Where(g => g.Count() >= 2);
-
-            foreach (var group in tableGroups)
-            {
-                var resources = group.ToList();
-
-                bool hasNonClusteredKeyLock = resources.Any(r =>
-                    r != null &&
-                    r.LockType == "keylock" &&
-                    !string.IsNullOrEmpty(r.IndexName) &&
-                    !r.IndexName.ToLowerInvariant().Contains("clustered") &&
-                    !r.IndexName.ToLowerInvariant().Contains("heap"));
-
-                bool hasClusteredOrRid = resources.Any(r =>
-                    r != null &&
-                    (r.LockType == "keylock" || r.LockType == "ridlock" || r.LockType == "pagelock"));
-
-                var distinctIndexes = resources
-                    .Where(r => r != null && r.LockType == "keylock" && !string.IsNullOrEmpty(r.IndexName))
-                    .Select(r => r.IndexName.ToLowerInvariant())
-                    .Distinct()
-                    .Count();
-
-                if ((hasNonClusteredKeyLock && hasClusteredOrRid) || distinctIndexes >= 2)
-                    return true;
-            }
-
-            foreach (var proc in graph.Processes)
-            {
-                if (proc == null) continue;
-                string sql = proc.Inputbuf?.ToLowerInvariant() ?? "";
-                if (sql.Contains("key lookup") || sql.Contains("bookmark") || (sql.Contains("select") && sql.Contains("from") && sql.Contains("where")))
-                {
-                    if (sql.Contains("update") || sql.Contains("delete"))
-                        return true;
-                }
-            }
-
-            return false;
+            // KEY names are clues, not clustered/nonclustered type metadata. A single
+            // keylock must never fill both sides of an inferred lookup access path.
+            static bool Known(string value) => !string.IsNullOrWhiteSpace(value)
+                && value != "(未知)" && !value.Equals("(Unknown)", StringComparison.OrdinalIgnoreCase);
+            return graph.Resources
+                .Where(r => r.LockType.Equals("keylock", StringComparison.OrdinalIgnoreCase)
+                    && Known(r.ObjectName) && Known(r.IndexName))
+                .GroupBy(r => (r.Dbid, Object: r.ObjectName.ToUpperInvariant()))
+                .Where(g => g.Select(r => r.IndexName).Distinct(StringComparer.OrdinalIgnoreCase).Count() >= 2)
+                .SelectMany(g => g).ToArray();
         }
+
+        // Retain the existing text heuristic; this observes tokens, not parsed SQL
+        // operations, an execution plan, or the complete transaction history.
+        private static bool HasLookupTextHint(string sql) => (sql.Contains("update") || sql.Contains("delete"))
+            && (sql.Contains("key lookup") || sql.Contains("bookmark")
+                || (sql.Contains("select") && sql.Contains("from") && sql.Contains("where")));
 
         private static bool HasHighContentionOnSingleResource(DeadlockGraph graph)
         {

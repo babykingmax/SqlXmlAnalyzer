@@ -77,6 +77,14 @@ namespace SqlXmlAnalyzer.Core.Services
             }
 
             builder.AppendLine($"HOBT ID: {resource.Hobtid}");
+            if (resource.LockType.Equals("xactlock", StringComparison.OrdinalIgnoreCase))
+            {
+                builder.AppendLine($"事务描述符 (xdesIdLow:xdesIdHigh): {resource.XdesIdLow}:{resource.XdesIdHigh}");
+                builder.AppendLine("底层资源 (UnderlyingResource；不另建等待边):");
+                if (resource.UnderlyingResources.Count == 0) builder.AppendLine("  未采集");
+                foreach (UnderlyingLockResource underlying in resource.UnderlyingResources)
+                    builder.AppendLine($"  • {underlying.LockType} | DBID {underlying.Dbid} | 对象 {underlying.ObjectName} | 索引 {underlying.IndexName} | HOBT {underlying.Hobtid}");
+            }
             if (!string.IsNullOrEmpty(resource.ResourceKey))
             {
                 builder.AppendLine($"原始资源 ID: {resource.SourceId} | 资源身份: {resource.ResourceKey}");

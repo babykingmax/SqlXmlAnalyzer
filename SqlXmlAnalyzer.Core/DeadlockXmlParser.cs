@@ -217,6 +217,27 @@ namespace SqlXmlAnalyzer
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string resourceId = $"res_{resourceIndex++}";
+                bool isXactLock = resource.Name.LocalName.Equals("xactlock", StringComparison.OrdinalIgnoreCase);
+                var underlying = isXactLock
+                    ? resource.Element("UnderlyingResource")?.Elements()
+                        .Select(element => new UnderlyingLockResource(
+                            element.Name.LocalName,
+                            element.Attribute("objectname")?.Value ?? string.Empty,
+                            element.Attribute("indexname")?.Value ?? string.Empty,
+                            element.Attribute("hobtid")?.Value ?? string.Empty,
+                            element.Attribute("dbid")?.Value ?? string.Empty)
+                        { RawFields = Fields(element), Source = locator.Location(element) })
+                        .ToArray() ?? Array.Empty<UnderlyingLockResource>()
+                    : Array.Empty<UnderlyingLockResource>();
+                // Multiple underlying resources can be reported. A scalar display field
+                // is populated only when every observation is present and agrees.
+                static string Common(IEnumerable<string> values)
+                {
+                    string[] observed = values.ToArray();
+                    if (observed.Length == 0 || observed.Any(string.IsNullOrWhiteSpace)) return string.Empty;
+                    string[] distinct = observed.Distinct(StringComparer.Ordinal).Take(2).ToArray();
+                    return distinct.Length == 1 ? distinct[0] : string.Empty;
+                }
                 var owners = resource.Element("owner-list")?.Elements("owner")
                     .Select(owner => new LockOwner(
                         owner.Attribute("id")?.Value ?? string.Empty,
@@ -245,17 +266,22 @@ namespace SqlXmlAnalyzer
                         .Select(e => e.ToString(SaveOptions.DisableFormatting)).Order(StringComparer.Ordinal).ToArray() });
                 int occurrence = occurrences.GetValueOrDefault(identity);
                 occurrences[identity] = occurrence + 1;
+                string objectName = resource.Attribute("objectname")?.Value
+                    ?? Common(underlying.Select(item => item.ObjectName));
                 resources.Add(new LockResource(
                     resource.Name.LocalName,
-                    resource.Attribute("objectname")?.Value ?? "(未知)",
-                    resource.Attribute("indexname")?.Value ?? string.Empty,
-                    resource.Attribute("hobtid")?.Value ?? string.Empty,
-                    resource.Attribute("dbid")?.Value ?? string.Empty,
+                    objectName.Length == 0 ? "(未知)" : objectName,
+                    resource.Attribute("indexname")?.Value ?? Common(underlying.Select(item => item.IndexName)),
+                    resource.Attribute("hobtid")?.Value ?? Common(underlying.Select(item => item.Hobtid)),
+                    resource.Attribute("dbid")?.Value ?? Common(underlying.Select(item => item.Dbid)),
                     owners,
                     waiters,
                     resourceId)
                 {
                     SourceId = (string?)resource.Attribute("id") ?? "", ResourceKey = identity + ":" + occurrence,
+                    XdesIdLow = isXactLock ? (string?)resource.Attribute("xdesIdLow") ?? "" : "",
+                    XdesIdHigh = isXactLock ? (string?)resource.Attribute("xdesIdHigh") ?? "" : "",
+                    UnderlyingResources = Array.AsReadOnly(underlying),
                     RawFields = Fields(resource), RawXml = resource.ToString(SaveOptions.DisableFormatting), Source = locator.Location(resource)
                 });
             }

@@ -222,6 +222,12 @@ public static class DiagnosticReportFactory
             using var json = budget.JsonDocument(process);
             AddFacts(facts, id, json.RootElement);
         }
+        foreach (var assessment in analysis.LaqAssessments)
+        {
+            if (!keys.TryGetValue(assessment.ProcessId, out string? location)) continue;
+            facts.Add(new(location + "/LAQ/Status", assessment.Status.ToString()));
+            facts.Add(new(location + "/LAQ/Reasons", string.Join("；", assessment.Reasons), "DiagnosticText"));
+        }
         int resourceIndex = 0;
         var resourceLocations = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var resource in analysis.Resources)

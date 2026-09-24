@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using SqlXmlAnalyzer.Core;
 using SqlXmlAnalyzer.Core.Rules;
 
 namespace SqlXmlAnalyzer;
@@ -7,7 +8,8 @@ namespace SqlXmlAnalyzer;
 public static partial class DeadlockPatternAnalyzer
 {
     /// <summary>Diagnose the selected event's shared facts; originalDoc is retained only for API compatibility.</summary>
-    public static List<DeadlockPattern> IdentifyPatterns(DeadlockGraph? graph, XDocument? originalDoc = null)
+    public static List<DeadlockPattern> IdentifyPatterns(DeadlockGraph? graph, XDocument? originalDoc = null,
+        IReadOnlyList<LaqAssessment>? laqAssessments = null)
     {
         var result = new List<DeadlockPattern>();
         if (graph == null) return result;
@@ -45,11 +47,17 @@ public static partial class DeadlockPatternAnalyzer
                 evidence: graph.Edges.Where(e => (e.HeldMode.Equals("S", StringComparison.OrdinalIgnoreCase) && e.RequestedMode.Equals("X", StringComparison.OrdinalIgnoreCase))
                     || (e.HeldMode.Equals("U", StringComparison.OrdinalIgnoreCase) && (e.RequestedMode.Equals("X", StringComparison.OrdinalIgnoreCase) || e.RequestedMode.Equals("U", StringComparison.OrdinalIgnoreCase))))
                     .Select(e => new DeadlockEvidence("lock-modes", $"{e.RequestedMode} ← {e.HeldMode}", e.FromProcessId, e.Resource?.Id, e.EdgeId, e.Resource?.Source)));
-        if (HasBookmarkLookupPattern(graph))
-            Add("LOOKUP", "Key Lookup（回表候选）", "观测到同一对象的多索引资源或 SQL 文本中的读写线索。",
-                "可能涉及多访问路径交叉；资源名称和 SQL 关键词不能证明执行了 Key Lookup。", "检查实际执行计划和访问顺序，再评估索引覆盖及写入成本。",
-                evidence: ResourceEvidence(graph.Resources.Where(r => !string.IsNullOrEmpty(r.ObjectName)))
-                    .Concat(TextHints(sql => (sql.Contains("update") || sql.Contains("delete")) && (sql.Contains("select") || sql.Contains("lookup") || sql.Contains("bookmark")))));
+        var lookupResources = LookupIndexClues(graph);
+        var lookupText = TextHints(HasLookupTextHint).ToArray();
+        if (lookupResources.Length > 0 || lookupText.Length > 0)
+            Add("LOOKUP", "Key Lookup（回表候选）", string.Join("；", new[]
+                {
+                    lookupResources.Length > 0 ? "同一 dbid/objectname 字段分组的 keylock 包含不同 indexname" : null,
+                    lookupText.Length > 0 ? "捕获的 SQL 文本含现有读写关键词组合（仅文本线索）" : null
+                }.Where(x => x != null)) + "。",
+                "这些线索不能证明执行了 Key Lookup；索引类型未知，需核对实际执行计划。inputbuf 不代表完整事务，未出现写入关键词也不能证明事务没有写入。",
+                "检查实际执行计划和访问顺序，再评估索引覆盖及写入成本。",
+                evidence: ResourceEvidence(lookupResources).Concat(lookupText));
         var rangeEvidence = RangeLockEvidence(graph);
         string[] rangeModes = rangeEvidence.Select(e => e.Value).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.Ordinal).ToArray();
         if (rangeModes.Length > 0)
@@ -79,6 +87,33 @@ public static partial class DeadlockPatternAnalyzer
                 "依赖边表达捕获的等待关系；解释路径不代表真实时间顺序。", "按资源身份和原始 owner/waiter 字段核对每条依赖。", DiagnosticConfidence.High,
                 graph.Edges.Select(e => new DeadlockEvidence("wait-for", $"{e.FromProcessId}→{e.ToProcessId} 请求={e.RequestedMode} 持有={e.HeldMode}; waiter={e.WaiterLinkId}; owner={e.OwnerLinkId}",
                     e.FromProcessId, e.Resource?.Id, e.EdgeId, e.Resource?.Source)));
+        LockResource[] xactLocks = graph.Resources.Where(resource =>
+            resource.LockType.Equals("xactlock", StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (xactLocks.Length > 0)
+            Add("XACT", "Optimized Locking / TID（事务 ID 锁）", $"观察到 {xactLocks.Length} 个 xactlock 资源；等待环以外层 TID 锁为准。",
+                "UnderlyingResource 是等待涉及的数据资源，不应被误建成另一条独立等待边；xactlock 不能单独证明 LAQ 已使用。",
+                "核对事务访问顺序及外层 XACT 持有/请求关系，再用底层 KEY/RID/PAGE 的对象和索引定位竞争数据。",
+                DiagnosticConfidence.High,
+                xactLocks.Select(resource => new DeadlockEvidence("xactlock",
+                    $"dbid={resource.Dbid}; xdes={resource.XdesIdLow}:{resource.XdesIdHigh}; mode={resource.RawFields.GetValueOrDefault("mode", "")}; "
+                    + "underlying=" + string.Join(", ", resource.UnderlyingResources.Select(item =>
+                        $"{item.LockType} {item.ObjectName} {item.IndexName} hobtid={item.Hobtid}")),
+                    ResourceId: resource.Id, Source: resource.Source)));
+        if (xactLocks.Length > 0 || laqAssessments != null)
+        {
+            var assessments = laqAssessments ?? LaqAssessmentService.Assess(graph);
+            int unavailable = assessments.Count(item => item.Status == LaqStatementStatus.NotApplicable);
+            int possible = assessments.Count(item => item.Status == LaqStatementStatus.PossiblyActive);
+            int unknown = assessments.Count - unavailable - possible;
+            Add("LAQ", "LAQ 生效条件评估", $"进程评估：不适用 {unavailable}，具备已知条件但未证实实际使用 {possible}，证据不足 {unknown}。",
+                "死锁 XML 不记录 ADR、优化锁、RCSI 和 LAQ 动态反馈；TID 锁或 READ COMMITTED 本身都不能证明 LAQ 已用于该语句。",
+                "按 dbid 核对 sys.databases 的 ADR/优化锁/RCSI，并结合 locking_stats、locking_stats2 和实际语句；不要把升级或 xactlock 解释为阻塞消失。",
+                DiagnosticConfidence.Medium,
+                assessments.Select(item => new DeadlockEvidence("laq-assessment",
+                    $"status={item.Status}; dbid={item.Dbid}; TID={item.TidLockObserved}; component={item.DatabaseComponentEnabled?.ToString() ?? "未知"}; "
+                    + string.Join(" ", item.Reasons), item.ProcessId,
+                    Source: graph.Processes.First(process => process.Id == item.ProcessId).Source)));
+        }
         if (result.Count == 0)
             Add("CYCLE", graph.CycleAnalysis.ProcessIds.Count > 0 ? "Cyclic Deadlock" : "等待关系证据不足",
                 graph.CycleAnalysis.Summary, "不能从缺失的依赖推断根因或证明系统没有死锁。", "检查捕获是否完整，并结合上下文复现验证。", DiagnosticConfidence.High);

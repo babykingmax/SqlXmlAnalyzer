@@ -1,5 +1,9 @@
 # SqlXmlAnalyzer 🚀
 
+## SQL Server 2025 死锁与 LAQ 诊断
+
+死锁工作区可解析优化锁产生的 `<xactlock>`，展示外层事务 ID 锁及 `<UnderlyingResource>` 中的 KEY/RID/PAGE 线索。可导入对应数据库的 ADR、优化锁和 RCSI 配置观察值，评估语句的 LAQ 适用条件；`PossiblyActive` 仅表示可能适用，不能证明该语句实际使用了 LAQ。用法、证据边界和验证记录见 [SQL Server 2025 优化锁与 LAQ 死锁分析](DOCS/sql-server-2025-laq-xactlock.md)。
+
 ## 当前执行计划工作区（2026-09-11）
 
 当前定位是离线执行计划诊断、证据比较与改写审核。能够读取导入计划已有的运行数据，支持计划图、热点算子、问题导航、结构化详情及 A/B 快照比较；尚未具备通用 SQL Server 在线采集和性能实验流程。索引工具评分、显式进入的教学统计图和受限 LocalDB 语义验证都不代表实测性能收益。

@@ -1,8 +1,11 @@
 using System;
 using System.ComponentModel;
+using System.IO;
 using System.Linq;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using SqlXmlAnalyzer.Core;
 using SqlXmlAnalyzer.Core.ViewModels;
 
 namespace SqlXmlAnalyzer.Services;
@@ -19,6 +22,44 @@ internal sealed class DeadlockWorkspaceUiActionService
         _model = model; _view = view; _graph = graph;
         model.DeadlockWorkspace.PropertyChanged += Changed;
         view.LocateSelectionRequested += (_, _) => LocateSelection();
+        view.LaqEvidenceRequested += (_, _) => ImportLaqEvidence();
+    }
+
+    private void ImportLaqEvidence()
+    {
+        if (_model.DeadlockWorkspace.Analysis == null)
+        {
+            Logger.Warning("LAQ 配置导入被拒绝：当前没有已分析的死锁事件。");
+            MessageBox.Show("请先打开并分析一个死锁事件。", "LAQ 配置证据");
+            return;
+        }
+        string? path = new Core.Services.WpfFileDialogService().ShowOpenFile(new(
+            "JSON 文件 (*.json)|*.json|所有文件 (*.*)|*.*", "导入 LAQ 数据库配置快照", ".json"));
+        if (path == null) return;
+        try
+        {
+            Logger.Debug("LAQ 配置证据导入开始。");
+            var evidence = LaqDatabaseEvidenceReader.ReadFile(path);
+            var updated = _model.DeadlockWorkspace.ApplyLaqDatabaseEvidence(evidence);
+            _model.CurrentDeadlockAnalysis = updated;
+            _view.PatternsListBox.ItemsSource = updated.Patterns;
+            _model.DeadlockPatternText = _model.DeadlockWorkspace.Status;
+            Logger.Debug($"LAQ 配置证据导入完成；数据库数={evidence.Count}，进程数={updated.LaqAssessments.Count}。");
+        }
+        catch (Exception error) when (error is InvalidDataException or System.Text.Json.JsonException
+            or System.IO.IOException or UnauthorizedAccessException)
+        {
+            string reason = error switch
+            {
+                UnauthorizedAccessException => "PERMISSION_DENIED",
+                System.Text.Json.JsonException => "INVALID_JSON",
+                InvalidDataException => "INVALID_EVIDENCE",
+                _ => "FILE_READ_FAILED"
+            };
+            Logger.Event(LogLevel.Error, "LAQ_EVIDENCE_IMPORT_FAILED",
+                $"LAQ 配置证据导入失败；原因={reason}；异常类型={error.GetType().Name}。");
+            MessageBox.Show(error.Message, "LAQ 配置证据");
+        }
     }
 
     private void LocateSelection()
