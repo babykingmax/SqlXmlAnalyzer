@@ -1,0 +1,77 @@
+<Window x:Class="SqlXmlAnalyzer.Views.ExperimentWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="受控实验 · 专用测试库" Width="1180" Height="860" MinWidth="920" MinHeight="620" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="16">
+        <TextBlock DockPanel.Dock="Top" Text="受控实验" FontSize="24" FontWeight="SemiBold" Margin="0,0,0,8"/>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding Status}" TextWrapping="Wrap" Margin="0,12,0,0"/>
+        <TabControl>
+            <TabItem Header="新实验 · 目标与候选">
+                <DockPanel>
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="12,8"><Button Content="开始实验" Click="RunClick" IsEnabled="{Binding IsIdle}" Margin="0,0,12,0"/><Button Content="取消并确认清理" Click="CancelClick" IsEnabled="{Binding IsBusy}"/></WrapPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="12">
+                        <StackPanel IsEnabled="{Binding IsIdle}">
+                            <TextBlock Text="仅支持已配置的 SxaExperiment_* 专用库和 sxa_experiment_* 受限用户。控制连接需可观察服务器请求；应用不创建数据库、用户或索引。" TextWrapping="Wrap"/>
+                            <UniformGrid Columns="3" Margin="0,8">
+                                <StackPanel Margin="0,0,12,0"><TextBlock Text="服务器"/><TextBox Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel Margin="0,0,12,0"><TextBlock Text="专用数据库"/><TextBox Text="{Binding Database, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                                <StackPanel><TextBlock Text="执行数据库用户"/><TextBox Text="{Binding ExecutionUser, UpdateSourceTrigger=PropertyChanged}"/></StackPanel>
+                            </UniformGrid>
+                            <WrapPanel Margin="0,4">
+                                <CheckBox Content="Windows 认证" IsChecked="{Binding IntegratedSecurity}" Margin="0,0,16,0"/>
+                                <CheckBox Content="信任测试服务器证书" IsChecked="{Binding TrustServerCertificate}" Margin="0,0,16,0"/>
+                                <TextBlock Text="登录名" VerticalAlignment="Center"/><TextBox Width="140" Text="{Binding UserName, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,16,0"/>
+                                <TextBlock Text="密码" VerticalAlignment="Center"/><PasswordBox x:Name="Password" Width="140" Margin="8,0"/>
+                                <Button Content="探测目标" Click="ProbeClick"/>
+                            </WrapPanel>
+                            <TextBlock Text="{Binding TargetDescription}" TextWrapping="Wrap" Margin="0,8"/>
+                            <CheckBox Content="已核对目标身份，这是专用测试库，允许此实验负载" IsChecked="{Binding TestTargetConfirmed}" Margin="0,4"/>
+                            <UniformGrid Columns="2" Margin="0,8">
+                                <StackPanel Margin="0,0,8,0"><TextBlock Text="候选 A · 单条 SELECT"/><TextBox Text="{Binding SqlA, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" FontFamily="Consolas" Height="130" VerticalScrollBarVisibility="Auto"/></StackPanel>
+                                <StackPanel><TextBlock Text="候选 B · 单条 SELECT"/><TextBox Text="{Binding SqlB, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" FontFamily="Consolas" Height="130" VerticalScrollBarVisibility="Auto"/></StackPanel>
+                            </UniformGrid>
+                            <TextBlock Text="类型化参数组 JSON · 示例 Values: [{ &quot;Name&quot;:&quot;@id&quot;, &quot;Type&quot;:&quot;Int&quot;, &quot;Value&quot;:1 }]" TextWrapping="Wrap"/>
+                            <TextBox Text="{Binding ParameterJson, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="70" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" Margin="0,4"/>
+                            <TextBlock Text="数据状态 / 并发负载声明（作为比较前提，不是自动证明）"/>
+                            <TextBox Text="{Binding DataStateDeclaration, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                            <TextBlock Text="独立语义验证证据说明"/><TextBox Text="{Binding SemanticEvidenceNote, UpdateSourceTrigger=PropertyChanged}" Margin="0,4"/>
+                            <CheckBox Content="已审核候选及参数；运行预热 1 次、测量 7 次，A/B 交替" IsChecked="{Binding CandidatesReviewed}" Margin="0,6"/>
+                            <CheckBox Content="另开诊断运行采集实际计划（不计入测量统计）" IsChecked="{Binding CaptureActualPlans}" Margin="0,6"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+            <TabItem Header="样本与比较">
+                <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                    <TextBlock Text="{Binding ReportDescription}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Samples}" SelectedItem="{Binding SelectedSample}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="#" Binding="{Binding Entry.Sequence}"/><DataGridTextColumn Header="参数组" Binding="{Binding Entry.ParameterIndex}"/>
+                            <DataGridTextColumn Header="候选" Binding="{Binding Entry.Candidate}"/><DataGridTextColumn Header="模式" Binding="{Binding Entry.Mode}"/>
+                            <DataGridTextColumn Header="状态" Binding="{Binding Status}" MinWidth="120"/><DataGridTextColumn Header="客户端 ms" Binding="{Binding Metrics.ClientElapsedMs, StringFormat=F3}" MinWidth="110"/>
+                            <DataGridTextColumn Header="CPU ms" Binding="{Binding Metrics.CpuMs}"/><DataGridTextColumn Header="逻辑读" Binding="{Binding Metrics.LogicalReads}"/>
+                            <DataGridTextColumn Header="行数" Binding="{Binding Rows}"/><DataGridCheckBoxColumn Header="完整" Binding="{Binding FullyConsumed}"/><DataGridCheckBoxColumn Header="已清理" Binding="{Binding CleanupConfirmed}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                    <GroupBox Grid.Row="2" Header="性能统计"><TextBox Text="{Binding Summary, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,4"/></GroupBox>
+                    <GroupBox Grid.Row="3" Header="语义证据"><TextBox Text="{Binding SemanticEvidence, Mode=OneWay}" IsReadOnly="True" MaxHeight="75" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,4"/></GroupBox>
+                    <DockPanel Grid.Row="4"><Button DockPanel.Dock="Bottom" Content="打开选中样本的独立实际计划" Click="OpenPlanClick" IsEnabled="{Binding IsIdle}"/><TextBox Text="{Binding SelectedDetail, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/></DockPanel>
+                </Grid>
+            </TabItem>
+            <TabItem Header="档案与人工索引证据">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="16" IsEnabled="{Binding IsIdle}">
+                    <TextBlock Text="原始实验档案包含 SQL、参数、计划和对象信息，仅用于本地保存；分享摘要采用字段白名单，必须先预览确认。已有文件不会覆盖。" TextWrapping="Wrap"/>
+                    <WrapPanel Margin="0,16"><Button Content="导入实验档案" Click="ImportClick" Margin="0,0,12,0"/><Button Content="保存原始档案" Click="SaveClick" Margin="0,0,12,0"/><Button Content="预览分享摘要" Click="ShareClick"/></WrapPanel>
+                    <GroupBox Header="当前档案定义（只读，含原始 SQL、参数及附件；新实验配置位于第一页）">
+                        <TextBox Text="{Binding ArchivedDefinition, Mode=OneWay}" IsReadOnly="True" Height="250" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                    </GroupBox>
+                    <Separator Margin="0,12"/><TextBlock Text="人工索引变更仅附证据；索引必须在外部由用户操作。导入 B 阶段同对象、同数据库的前后目录快照。" TextWrapping="Wrap"/>
+                    <WrapPanel Margin="0,12"><Button Content="导入变更前采集包" Click="BeforeIndexClick" Margin="0,0,12,0"/><Button Content="导入变更后采集包" Click="AfterIndexClick"/></WrapPanel>
+                    <TextBlock Text="{Binding IndexEvidenceDescription}" TextWrapping="Wrap"/><TextBox Text="{Binding IndexChangeNote, UpdateSourceTrigger=PropertyChanged}" Margin="0,12" ToolTip="人工索引变更说明"/>
+                </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

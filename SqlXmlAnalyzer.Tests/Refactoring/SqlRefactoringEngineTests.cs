@@ -130,7 +130,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
         }
 
         [Fact]
-        public void Run_WithIsNullComparisonDifferentValue_ShouldRemoveIsNull()
+        public void Run_WithIsNullComparisonDifferentValue_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Status, '') = 'Active'";
@@ -140,16 +140,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Status = 'Active'");
-            result.OutputSql.Should().NotContain("ISNULL(Status");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_101_ISNULL_EQUAL");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullComparisonDifferentValueReversed_ShouldRemoveIsNull()
+        public void Run_WithIsNullComparisonDifferentValueReversed_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE 'Active' = ISNULL(Status, '')";
@@ -159,15 +161,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Status = 'Active'");
-            result.OutputSql.Should().NotContain("ISNULL(Status");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullComparisonSameValue_ShouldRewriteToOrIsNull()
+        public void Run_WithIsNullComparisonSameValue_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Status, 'Unknown') = 'Unknown'";
@@ -177,15 +182,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Status = 'Unknown'");
-            result.OutputSql.Should().Contain("Status IS NULL");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithCoalesceComparisonDifferentValue_ShouldRemoveCoalesce()
+        public void Run_WithCoalesceComparisonDifferentValue_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE COALESCE(Status, '') = 'Active'";
@@ -195,15 +203,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Status = 'Active'");
-            result.OutputSql.Should().NotContain("COALESCE");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullNumericEqual_ShouldRewriteToOrIsNull()
+        public void Run_WithIsNullNumericEqual_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Age, 0) = 0.0";
@@ -213,15 +224,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Age = 0.0");
-            result.OutputSql.Should().Contain("Age IS NULL");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullNumericDifferent_ShouldRemoveIsNull()
+        public void Run_WithIsNullNumericDifferent_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Age, 0) = 5.0";
@@ -231,14 +245,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Age = 5.0");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullComparisonVariable_ShouldKeepOriginal()
+        public void Run_WithIsNullComparisonVariable_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Status, '') = @Status";
@@ -248,14 +266,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("ISNULL(Status, '') = @Status");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
             result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullNotSatisfyingComparison_ShouldRemoveIsNull()
+        public void Run_WithIsNullNotSatisfyingComparison_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Orders WHERE ISNULL(Amount, 0) > 100";
@@ -265,15 +287,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Amount > 100");
-            result.OutputSql.Should().NotContain("ISNULL");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullSatisfyingComparison_ShouldRewriteToOrIsNull()
+        public void Run_WithIsNullSatisfyingComparison_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Orders WHERE ISNULL(Amount, 200) > 100";
@@ -283,15 +308,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Amount > 100");
-            result.OutputSql.Should().Contain("Amount IS NULL");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullReversedComparisonNotSatisfying_ShouldRemoveIsNull()
+        public void Run_WithIsNullReversedComparisonNotSatisfying_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Orders WHERE 100 < ISNULL(Amount, 0)";
@@ -301,11 +329,14 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, options, isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Amount > 100");
-            result.OutputSql.Should().NotContain("ISNULL");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
@@ -329,7 +360,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
         }
 
         [Fact]
-        public void Run_WithIsNullComparisonCaseMismatch_ShouldNotOptimize()
+        public void Run_WithIsNullComparisonCaseMismatch_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Status, 'default') = 'Default'";
@@ -338,12 +369,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
-            result.OutputSql.Should().Contain("ISNULL(Status, 'default')");
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
+            result.IsSuccess.Should().BeTrue();
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullNotEqualSatisfying_ShouldRewriteToOrIsNull()
+        public void Run_WithIsNullNotEqualSatisfying_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Status, '') <> 'Active'";
@@ -352,14 +389,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Status <> 'Active'");
-            result.OutputSql.Should().Contain("Status IS NULL");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullNotEqualNotSatisfying_ShouldRewriteToAndIsNotNull()
+        public void Run_WithIsNullNotEqualNotSatisfying_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE ISNULL(Status, 'Active') <> 'Active'";
@@ -368,14 +409,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Status <> 'Active'");
-            result.OutputSql.Should().Contain("Status IS NOT NULL");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithIsNullAndNotOperator_ShouldOptimizeInsideNot()
+        public void Run_WithIsNullAndNotOperator_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE NOT (ISNULL(Status, '') = 'Active')";
@@ -384,15 +429,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("Status = 'Active'");
-            result.OutputSql.Should().Contain("Status IS NOT NULL");
-            result.OutputSql.Should().Contain("NOT");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenNullReplacementEquivalence");
         }
 
         [Fact]
-        public void Run_WithLTrimRTrim_ShouldOptimizeAndWarn()
+        public void Run_WithLTrimRTrim_ShouldPreserveAndExplainSafetySkip()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE LTRIM(RTRIM(UserName)) = 'admin'";
@@ -403,16 +451,14 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
 
             // Assert
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("UserName = 'admin'");
-            result.OutputSql.Should().NotContain("LTRIM");
-            result.OutputSql.Should().NotContain("RTRIM");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_103_TRIM");
-            result.Context.Warnings.Should().Contain(w => w.Contains("Removed LTRIM on column UserName"));
+            result.OutputSql.Should().Be(sql);
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Context.SafetySkips.Should().ContainSingle(s => s.RuleId == "REF_RULE_103_TRIM");
+            result.Context.Warnings.Should().Contain(w => w.Contains("前导空格"));
         }
 
         [Fact]
-        public void Run_WithRTrim_ShouldOptimizeWithoutWarn()
+        public void Run_WithRTrim_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE RTRIM(UserName) = 'admin'";
@@ -423,14 +469,13 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
 
             // Assert
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("UserName = 'admin'");
-            result.OutputSql.Should().NotContain("RTRIM");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.Warnings.Should().BeEmpty();
+            result.OutputSql.Should().Be(sql);
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Context.Warnings.Should().NotBeEmpty();
         }
 
         [Fact]
-        public void Run_WithTrim_ShouldOptimizeAndWarn()
+        public void Run_WithTrim_ShouldPreserveAndExplainSafetySkip()
         {
             // Arrange
             string sql = "SELECT * FROM Users WHERE TRIM(UserName) = 'admin'";
@@ -441,10 +486,9 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
 
             // Assert
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("UserName = 'admin'");
-            result.OutputSql.Should().NotContain("TRIM");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.Warnings.Should().Contain(w => w.Contains("Removed LTRIM on column UserName"));
+            result.OutputSql.Should().Be(sql);
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Context.Warnings.Should().Contain(w => w.Contains("前导空格"));
         }
 
         [Fact]
@@ -837,7 +881,7 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
         }
 
         [Fact]
-        public void Run_WithSimpleSubqueryIn_ShouldConvertToInnerJoin()
+        public void Run_WithSimpleSubqueryIn_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.CategoryId IN (SELECT c.Id FROM Category c)";
@@ -846,18 +890,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().NotContain("WHERE");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_106_SUBQUERY_JOIN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotInSubquery_ShouldNotOptimize()
+        public void Run_WithNotInSubquery_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.CategoryId NOT IN (SELECT c.Id FROM Category c)";
@@ -866,14 +910,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("NOT IN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
             result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithCorrelatedSubquery_ShouldOptimize()
+        public void Run_WithCorrelatedSubquery_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.CategoryId IN (SELECT c.Id FROM Category c WHERE c.ParentId = s.ParentId)";
@@ -882,18 +930,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().Contain("c.ParentId = s.ParentId");
-            result.OutputSql.Should().NotContain("IN (SELECT");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithInSubqueryContainingTwoTables_ShouldOptimize()
+        public void Run_WithInSubqueryContainingTwoTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.CategoryId IN (SELECT c.Id FROM Category c JOIN SubCategory sc ON c.SubId = sc.Id)";
@@ -902,19 +950,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("SubCategory AS sc");
-            result.OutputSql.Should().Contain("c.SubId = sc.Id");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().NotContain("IN (SELECT");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithInSubqueryContainingTwoTablesAndLocalFiltersAndCorrelation_ShouldOptimize()
+        public void Run_WithInSubqueryContainingTwoTablesAndLocalFiltersAndCorrelation_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.CategoryId IN (SELECT c.Id FROM Category c JOIN SubCategory sc ON c.SubId = sc.Id WHERE c.ParentId = s.ParentId AND sc.Status = 'Active')";
@@ -923,21 +970,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("SubCategory AS sc");
-            result.OutputSql.Should().Contain("c.SubId = sc.Id");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().Contain("c.ParentId = s.ParentId");
-            result.OutputSql.Should().Contain("sc.Status = 'Active'");
-            result.OutputSql.Should().NotContain("IN (SELECT");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithInSubqueryContainingThreeTables_ShouldNotOptimize()
+        public void Run_WithInSubqueryContainingThreeTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.CategoryId IN (SELECT c.Id FROM Category c JOIN SubCategory sc ON c.SubId = sc.Id JOIN AnotherTable a ON sc.Id = a.SubId)";
@@ -946,14 +990,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("IN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
             result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithMultipleOuterTables_ShouldOptimize()
+        public void Run_WithMultipleOuterTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s CROSS JOIN Other o WHERE s.CategoryId IN (SELECT c.Id FROM Category c)";
@@ -962,17 +1010,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().NotContain("WHERE");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithInnerJoin_ShouldOptimize()
+        public void Run_WithInnerJoin_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s INNER JOIN Other o ON s.Id = o.SourceId WHERE s.CategoryId IN (SELECT c.Id FROM Category c)";
@@ -981,17 +1030,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().NotContain("WHERE");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithSubqueryInAndCondition_ShouldOptimizeAndKeepOtherConditions()
+        public void Run_WithSubqueryInAndCondition_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.Status = 1 AND s.CategoryId IN (SELECT c.Id FROM Category c)";
@@ -1000,18 +1050,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().Contain("s.Status = 1");
-            result.OutputSql.Should().NotContain("IN (SELECT");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithSubqueryInComplexAndConditions_ShouldOptimizeAndKeepOthers()
+        public void Run_WithSubqueryInComplexAndConditions_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.Status = 1 AND s.Active = 1 AND s.CategoryId IN (SELECT c.Id FROM Category c)";
@@ -1020,19 +1070,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().Contain("s.Status = 1");
-            result.OutputSql.Should().Contain("s.Active = 1");
-            result.OutputSql.Should().NotContain("IN (SELECT");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithSubqueryInAndConditionWithParenthesis_ShouldOptimize()
+        public void Run_WithSubqueryInAndConditionWithParenthesis_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE (s.Status = 1 AND s.CategoryId IN (SELECT c.Id FROM Category c))";
@@ -1041,18 +1090,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("Category AS c");
-            result.OutputSql.Should().Contain("s.CategoryId = c.Id");
-            result.OutputSql.Should().Contain("s.Status = 1");
-            result.OutputSql.Should().NotContain("IN (SELECT");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithSubqueryInOrCondition_ShouldNotOptimize()
+        public void Run_WithSubqueryInOrCondition_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT s.Id FROM SourceTable s WHERE s.Status = 1 OR s.CategoryId IN (SELECT c.Id FROM Category c)";
@@ -1061,14 +1110,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("IN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
             result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenInSemiJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithSimpleCorrelatedExists_ShouldConvertToInnerJoin()
+        public void Run_WithSimpleCorrelatedExists_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE EXISTS (SELECT 1 FROM DetailTable d WHERE d.FK = o.PK)";
@@ -1077,18 +1130,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().NotContain("WHERE");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_107_EXISTS_JOIN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsContainingNonCorrelationCondition_ShouldOptimize()
+        public void Run_WithExistsContainingNonCorrelationCondition_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE EXISTS (SELECT 1 FROM DetailTable d WHERE d.FK = o.PK AND d.Status = 1)";
@@ -1097,19 +1150,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("d.Status = 1");
-            result.OutputSql.Should().NotContain("WHERE");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_107_EXISTS_JOIN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsContainingOnlyNonCorrelationCondition_ShouldNotOptimize()
+        public void Run_WithExistsContainingOnlyNonCorrelationCondition_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE EXISTS (SELECT 1 FROM DetailTable d WHERE d.Status = 1)";
@@ -1118,14 +1170,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("EXISTS");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
             result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsAndOuterJoin_ShouldOptimize()
+        public void Run_WithExistsAndOuterJoin_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o INNER JOIN OtherTable x ON o.Id = x.OuterId WHERE EXISTS (SELECT 1 FROM DetailTable d WHERE d.FK = o.PK)";
@@ -1134,17 +1190,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().NotContain("WHERE");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsInAndCondition_ShouldOptimize()
+        public void Run_WithExistsInAndCondition_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE o.Active = 1 AND EXISTS (SELECT 1 FROM DetailTable d WHERE d.FK = o.PK)";
@@ -1153,18 +1210,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("o.Active = 1");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithSimpleCorrelatedNotExists_ShouldConvertToLeftJoinAndIsNull()
+        public void Run_WithSimpleCorrelatedNotExists_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d WHERE d.FK = o.PK)";
@@ -1173,20 +1230,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT");
-            result.OutputSql.Should().Contain("JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("d.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_107_EXISTS_JOIN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingNonCorrelationCondition_ShouldOptimize()
+        public void Run_WithNotExistsContainingNonCorrelationCondition_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d WHERE d.FK = o.PK AND d.Status = 1)";
@@ -1195,20 +1250,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT");
-            result.OutputSql.Should().Contain("JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("d.Status = 1");
-            result.OutputSql.Should().Contain("d.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsAndNoAlias_ShouldQualifySubqueryColumn()
+        public void Run_WithNotExistsAndNoAlias_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable WHERE FK = o.PK)";
@@ -1217,18 +1270,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT");
-            result.OutputSql.Should().Contain("JOIN");
-            result.OutputSql.Should().Contain("DetailTable");
-            result.OutputSql.Should().Contain("DetailTable.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsInAndCondition_ShouldOptimize()
+        public void Run_WithNotExistsInAndCondition_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE o.Active = 1 AND NOT EXISTS (SELECT 1 FROM DetailTable d WHERE d.FK = o.PK)";
@@ -1237,20 +1290,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT");
-            result.OutputSql.Should().Contain("JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("o.Active = 1");
-            result.OutputSql.Should().Contain("d.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsFallbackToOuterColumn_ShouldOptimize()
+        public void Run_WithNotExistsFallbackToOuterColumn_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable WHERE d.FK = o.PK)";
@@ -1259,19 +1310,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT");
-            result.OutputSql.Should().Contain("JOIN");
-            result.OutputSql.Should().Contain("DetailTable");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("o.PK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsContainingTwoTables_ShouldConvertToInnerJoinAndParenthesize()
+        public void Run_WithExistsContainingTwoTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id WHERE d.FK = o.PK)";
@@ -1280,20 +1330,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("ExtraTable AS e");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_107_EXISTS_JOIN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsContainingTwoTablesAndLocalFilters_ShouldOptimize()
+        public void Run_WithExistsContainingTwoTablesAndLocalFilters_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id WHERE d.FK = o.PK AND e.Status = 'Active')";
@@ -1302,18 +1350,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("e.Status = 'Active'");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingTwoTables_ShouldConvertToLeftJoinAndIsNull()
+        public void Run_WithNotExistsContainingTwoTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id WHERE d.FK = o.PK)";
@@ -1322,21 +1370,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT OUTER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("ExtraTable AS e");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("d.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_107_EXISTS_JOIN");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingTwoTablesAndLocalFilters_ShouldOptimize()
+        public void Run_WithNotExistsContainingTwoTablesAndLocalFilters_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id WHERE d.FK = o.PK AND e.Status = 'Active')";
@@ -1345,19 +1390,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT OUTER JOIN");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("e.Status = 'Active'");
-            result.OutputSql.Should().Contain("d.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingTwoTablesCorrelationOnSecondTable_ShouldOptimize()
+        public void Run_WithNotExistsContainingTwoTablesCorrelationOnSecondTable_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id WHERE e.FK = o.PK)";
@@ -1366,18 +1410,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT OUTER JOIN");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("e.FK = o.PK");
-            result.OutputSql.Should().Contain("e.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingTwoTablesNoAlias_ShouldOptimize()
+        public void Run_WithNotExistsContainingTwoTablesNoAlias_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable JOIN ExtraTable ON DetailTable.ExtraId = ExtraTable.Id WHERE FK = o.PK)";
@@ -1386,16 +1430,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT OUTER JOIN");
-            result.OutputSql.Should().Contain("DetailTable.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingThreeTables_ShouldOptimize()
+        public void Run_WithNotExistsContainingThreeTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id JOIN AnotherTable a ON e.Id = a.ExtraId WHERE d.FK = o.PK)";
@@ -1404,22 +1450,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT OUTER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("ExtraTable AS e");
-            result.OutputSql.Should().Contain("AnotherTable AS a");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("e.Id = a.ExtraId");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().Contain("d.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsContainingThreeTables_ShouldOptimize()
+        public void Run_WithExistsContainingThreeTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id JOIN AnotherTable a ON e.Id = a.ExtraId WHERE d.FK = o.PK)";
@@ -1428,21 +1470,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("INNER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("ExtraTable AS e");
-            result.OutputSql.Should().Contain("AnotherTable AS a");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("e.Id = a.ExtraId");
-            result.OutputSql.Should().Contain("d.FK = o.PK");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingThreeTablesCorrelationOnThirdTable_ShouldOptimize()
+        public void Run_WithNotExistsContainingThreeTablesCorrelationOnThirdTable_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id JOIN AnotherTable a ON e.Id = a.ExtraId WHERE a.FK = o.PK)";
@@ -1451,22 +1490,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT OUTER JOIN");
-            result.OutputSql.Should().Contain("DetailTable AS d");
-            result.OutputSql.Should().Contain("ExtraTable AS e");
-            result.OutputSql.Should().Contain("AnotherTable AS a");
-            result.OutputSql.Should().Contain("d.ExtraId = e.Id");
-            result.OutputSql.Should().Contain("e.Id = a.ExtraId");
-            result.OutputSql.Should().Contain("a.FK = o.PK");
-            result.OutputSql.Should().Contain("a.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingThreeTablesNoAlias_ShouldOptimize()
+        public void Run_WithNotExistsContainingThreeTablesNoAlias_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable JOIN ExtraTable ON DetailTable.ExtraId = ExtraTable.Id JOIN AnotherTable ON ExtraTable.Id = AnotherTable.ExtraId WHERE DetailTable.FK = o.PK)";
@@ -1475,17 +1510,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("LEFT OUTER JOIN");
-            result.OutputSql.Should().Contain("DetailTable.FK = o.PK");
-            result.OutputSql.Should().Contain("DetailTable.FK IS NULL");
-            result.OutputSql.Should().NotContain("EXISTS");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithExistsContainingFourTables_ShouldNotOptimize()
+        public void Run_WithExistsContainingFourTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id JOIN AnotherTable a ON e.Id = a.ExtraId JOIN FourthTable f ON a.Id = f.AnotherId WHERE d.FK = o.PK)";
@@ -1494,14 +1530,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("EXISTS");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
             result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithNotExistsContainingFourTables_ShouldNotOptimize()
+        public void Run_WithNotExistsContainingFourTables_ShouldPreserveWithoutSemanticEvidence()
         {
             // Arrange
             string sql = "SELECT o.Id FROM OuterTable o WHERE NOT EXISTS (SELECT 1 FROM DetailTable d JOIN ExtraTable e ON d.ExtraId = e.Id JOIN AnotherTable a ON e.Id = a.ExtraId JOIN FourthTable f ON a.Id = f.AnotherId WHERE d.FK = o.PK)";
@@ -1510,14 +1550,18 @@ namespace SqlXmlAnalyzer.Tests.Refactoring
             // Act
             var result = _engine.Run(sql, report, new RefactorOptions(), isDryRun: false);
 
-            // Assert
+
+            // Assert: syntax alone supplies no type/uniqueness/null-rejection proof.
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().Contain("NOT EXISTS");
+            result.OutputSql.Should().Be(sql);
+            result.Errors.Should().BeEmpty();
             result.Context.RefactorChanges.Should().BeEmpty();
+            result.Review!.Proposals.Should().BeEmpty();
+            result.Context.SafetySkips.Should().Contain(s => s.ReasonCode == "UnprovenExistsJoinEquivalence");
         }
 
         [Fact]
-        public void Run_WithTableVariable_ShouldConvertTableVariableToTempTable()
+        public void Run_WithTableVariable_ShouldPreserveAndExplainTransactionAndNameRisks()
         {
             // Arrange
             string sql = @"
@@ -1538,18 +1582,14 @@ SELECT * FROM @MyTable;
 
             // Assert
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().NotContain("DECLARE @MyTable TABLE");
-            result.OutputSql.Should().Contain("CREATE TABLE #MyTable");
-            result.OutputSql.Should().Contain("INSERT INTO #MyTable");
-            result.OutputSql.Should().Contain("#MyTable");
-            result.OutputSql.Should().Contain("OBJECT_ID('tempdb..#MyTable')");
-            result.OutputSql.Should().Contain("DROP TABLE #MyTable");
-            result.Context.RefactorChanges.Should().HaveCount(1);
-            result.Context.RefactorChanges.First().RuleId.Should().Be("REF_RULE_002_TABLE_VAR");
+            result.OutputSql.Should().Be(sql);
+            result.OutputSql.Should().NotContain("#MyTable");
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Context.SafetySkips.Should().ContainSingle(s => s.RuleId == "REF_RULE_002_TABLE_VAR");
         }
 
         [Fact]
-        public void Run_WithTableVariableInStoredProcedure_ShouldConvertButNotAppendDropTableAtBatchEnd()
+        public void Run_WithTableVariableInStoredProcedure_ShouldPreserveItsScope()
         {
             // Arrange
             string sql = @"
@@ -1574,13 +1614,10 @@ END
 
             // Assert
             result.IsSuccess.Should().BeTrue();
-            result.OutputSql.Should().NotContain("DECLARE @UserTable TABLE");
-            result.OutputSql.Should().Contain("CREATE TABLE #UserTable");
-            result.OutputSql.Should().Contain("INSERT INTO #UserTable");
-            result.OutputSql.Should().Contain("#UserTable");
-            // Since it's inside a stored procedure, it shouldn't append DROP TABLE to the batch end
-            result.OutputSql.Should().NotContain("DROP TABLE #UserTable");
-            result.Context.RefactorChanges.Should().HaveCount(1);
+            result.OutputSql.Should().Be(sql);
+            result.OutputSql.Should().NotContain("#UserTable");
+            result.Context.RefactorChanges.Should().BeEmpty();
+            result.Context.Warnings.Should().Contain(w => w.Contains("作用域"));
         }
 
         [Fact]

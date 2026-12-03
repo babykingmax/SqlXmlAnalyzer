@@ -1,5 +1,7 @@
 using System;
 using System.Windows;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
 
 namespace SqlXmlAnalyzer.Services
 {
@@ -20,8 +22,9 @@ namespace SqlXmlAnalyzer.Services
                 return currentState;
             }
 
-            captureMouse();
-            return _panInteractionService.Begin(pointerPosition);
+            // Capture only after a deliberate drag. A click must not put the
+            // editor into a captured state or start Nodify's marquee gesture.
+            return _panInteractionService.Arm(pointerPosition);
         }
 
         public Core.Services.PlanGraphPanState Pan(
@@ -29,9 +32,18 @@ namespace SqlXmlAnalyzer.Services
             Point currentPointerPosition,
             Point currentViewportLocation,
             double viewportZoom,
-            Action<Point> setViewportLocation)
+            Action<Point> setViewportLocation,
+            Func<bool>? captureMouse = null)
         {
             ArgumentNullException.ThrowIfNull(setViewportLocation);
+
+            if (state.IsPending)
+            {
+                if (!_panInteractionService.ExceedsDragThreshold(state, currentPointerPosition,
+                    SystemParameters.MinimumHorizontalDragDistance, SystemParameters.MinimumVerticalDragDistance)) return state;
+                if (captureMouse != null && !captureMouse()) return _panInteractionService.End(state);
+                state = _panInteractionService.Begin(state.LastPointerPosition);
+            }
 
             Core.Services.PlanGraphPanUpdate? update =
                 _panInteractionService.Pan(
@@ -55,22 +67,29 @@ namespace SqlXmlAnalyzer.Services
         {
             ArgumentNullException.ThrowIfNull(releaseMouseCapture);
 
-            if (!state.IsPanning)
-            {
-                return state;
-            }
-
-            releaseMouseCapture();
+            if (state.IsPanning) releaseMouseCapture();
             return _panInteractionService.End(state);
         }
 
         private static bool IsGraphItem(object? originalSource)
         {
-            return originalSource is FrameworkElement
+            // TextBlock inlines raise input from Run (a content element), and
+            // button templates may override DataContext. Walk both logical
+            // and visual ancestry before capturing the mouse for canvas pan.
+            var current = originalSource as DependencyObject;
+            while (current != null)
             {
-                DataContext: { } dataContext
+                if (current is Nodify.ItemContainer or ButtonBase) return true;
+                if (current is FrameworkElement element && IsGraphItemDataContext(element.DataContext)) return true;
+                if (current is FrameworkContentElement content && IsGraphItemDataContext(content.DataContext)) return true;
+                current = current switch
+                {
+                    FrameworkContentElement inline => inline.Parent,
+                    Visual visual => VisualTreeHelper.GetParent(visual) ?? LogicalTreeHelper.GetParent(visual),
+                    _ => LogicalTreeHelper.GetParent(current)
+                };
             }
-                && IsGraphItemDataContext(dataContext);
+            return false;
         }
 
         internal static bool IsGraphItemDataContext(object? dataContext)

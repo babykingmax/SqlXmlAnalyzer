@@ -5,7 +5,10 @@ namespace SqlXmlAnalyzer.Core.Services
 {
     public sealed record PlanGraphPanState(
         bool IsPanning,
-        Point LastPointerPosition);
+        Point LastPointerPosition)
+    {
+        public bool IsPending { get; init; }
+    }
 
     public sealed record PlanGraphPanUpdate(
         PlanGraphPanState State,
@@ -13,6 +16,12 @@ namespace SqlXmlAnalyzer.Core.Services
 
     public sealed class PlanGraphPanInteractionService
     {
+        public PlanGraphPanState Arm(Point pointerPosition) => new(false, pointerPosition) { IsPending = true };
+
+        public bool ExceedsDragThreshold(PlanGraphPanState state, Point pointerPosition, double horizontal, double vertical)
+            => state.IsPending && (Math.Abs(pointerPosition.X - state.LastPointerPosition.X) >= horizontal
+                || Math.Abs(pointerPosition.Y - state.LastPointerPosition.Y) >= vertical);
+
         public PlanGraphPanState Begin(Point pointerPosition)
         {
             return new PlanGraphPanState(

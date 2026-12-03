@@ -31,7 +31,7 @@ namespace SqlXmlAnalyzer.Core.Services
             return _fileDialogService.ShowSaveFile(
                 new FileDialogRequest(
                     SessionFilter,
-                    "Save current tuning session",
+                    "Save current tuning session（未脱敏，仅供本地诊断）",
                     ".pesession",
                     "Tuning_Session.pesession"));
         }

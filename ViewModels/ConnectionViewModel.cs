@@ -32,9 +32,9 @@ namespace SqlXmlAnalyzer
                 : new Core.Services.PlanGraphConnectionNodeInfo(
                     node.PhysicalOp,
                     node.EstRowsNum,
-                    node.ActualRows,
+                    node.HasActualRows,
                     node.ActualRowsNum,
-                    node.AvgRowSizeNum);
+                    node.AvgRowSizeNum) { Facts = node.Facts };
         }
 
         private static Core.Services.PlanGraphConnectionMetricKind ToMetricKind(
@@ -52,7 +52,7 @@ namespace SqlXmlAnalyzer
                 ? null
                 : new Core.Services.PlanGraphConnectionGeometryNode(
                     node.Location.X,
-                    node.Location.Y);
+                    node.Location.Y, node.CardWidth, node.DisplayHeight);
         }
 
         private static Core.Services.PlanGraphConnectionLayout ToConnectionLayout(
@@ -287,7 +287,7 @@ namespace SqlXmlAnalyzer
 
         private void OnSourcePropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(PlanNodeViewModel.Location))
+            if (e.PropertyName is nameof(PlanNodeViewModel.Location) or nameof(PlanNodeViewModel.CardWidth) or nameof(PlanNodeViewModel.DisplayHeight))
             {
                 OnPropertyChanged(nameof(SourceLocation));
                 OnPropertyChanged(nameof(ArrowAngle));
@@ -299,7 +299,7 @@ namespace SqlXmlAnalyzer
 
         private void OnTargetPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(PlanNodeViewModel.Location))
+            if (e.PropertyName is nameof(PlanNodeViewModel.Location) or nameof(PlanNodeViewModel.CardWidth) or nameof(PlanNodeViewModel.DisplayHeight))
             {
                 OnPropertyChanged(nameof(SourceLocation));
                 OnPropertyChanged(nameof(ArrowAngle));

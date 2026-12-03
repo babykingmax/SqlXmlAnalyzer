@@ -11,6 +11,7 @@ namespace SqlXmlAnalyzer.Refactoring.Rules
     public class ScalarSubqueryToJoinRule : ISqlRefactorRule
     {
         public string RuleId => "REF_RULE_107_SCALAR_SUBQUERY_JOIN";
+        public string RuleVersion => "2.0.0";
         public string Name => "Scalar Subquery to Join Optimizer";
         public string Description => "Rewrites correlated scalar subqueries in the SELECT list containing aggregate functions (COUNT, SUM, MAX, MIN, AVG) into LEFT JOIN + GROUP BY to avoid subquery execution overhead.";
         public int Priority => 80;
@@ -24,7 +25,7 @@ namespace SqlXmlAnalyzer.Refactoring.Rules
 
         public RuleResult Apply(TSqlFragment fragment, RefactorContext context)
         {
-            var visitor = new RewriteVisitor(context, RuleId);
+            var visitor = new RewriteVisitor(fragment, context, RuleId);
             fragment.Accept(visitor);
 
             if (visitor.Changed)
@@ -60,7 +61,7 @@ namespace SqlXmlAnalyzer.Refactoring.Rules
             }
 
             var context = new RefactorContext(sql);
-            var visitor = new RewriteVisitor(context, "REF_RULE_107_SCALAR_SUBQUERY_JOIN", subqueryStartOffset, subqueryLength);
+            var visitor = new RewriteVisitor(fragment, context, "REF_RULE_107_SCALAR_SUBQUERY_JOIN", subqueryStartOffset, subqueryLength);
             fragment.Accept(visitor);
             if (!visitor.Changed)
             {
@@ -83,6 +84,15 @@ namespace SqlXmlAnalyzer.Refactoring.Rules
             }
 
             return true;
+        }
+
+        private sealed class IdentifierCollector : TSqlFragmentVisitor
+        {
+            public HashSet<string> Names { get; } = new(StringComparer.OrdinalIgnoreCase);
+            public override void ExplicitVisit(Identifier node)
+            {
+                if (node.Value != null) Names.Add(node.Value);
+            }
         }
 
         private class FinderVisitor : TSqlFragmentVisitor
@@ -122,12 +132,14 @@ namespace SqlXmlAnalyzer.Refactoring.Rules
             private readonly string _ruleId;
             private readonly int? _targetStartOffset;
             private readonly int? _targetLength;
+            private readonly HashSet<string> _reservedNames;
             private int _subqueryCounter = 0;
 
             public bool Changed { get; private set; }
             public string? ChangeDetail { get; private set; }
 
             public RewriteVisitor(
+                TSqlFragment source,
                 RefactorContext context,
                 string ruleId,
                 int? targetStartOffset = null,
@@ -137,6 +149,9 @@ namespace SqlXmlAnalyzer.Refactoring.Rules
                 _ruleId = ruleId;
                 _targetStartOffset = targetStartOffset;
                 _targetLength = targetLength;
+                var identifiers = new IdentifierCollector();
+                source.Accept(identifiers);
+                _reservedNames = identifiers.Names;
             }
 
             public override void ExplicitVisit(QuerySpecification node)
@@ -169,10 +184,17 @@ namespace SqlXmlAnalyzer.Refactoring.Rules
                             continue;
                         }
 
-                        // 1. Generate unique aliases
-                        string subqueryTableAlias = $"t_sub_{_subqueryCounter}";
-                        string aggAlias = $"agg_{_subqueryCounter}";
-                        _subqueryCounter++;
+                        // Reserve against the complete script, including correlated/nested
+                        // references, CTEs, existing aliases and projected column names.
+                        string subqueryTableAlias, aggAlias;
+                        do
+                        {
+                            subqueryTableAlias = $"t_sub_{_subqueryCounter}";
+                            aggAlias = $"agg_{_subqueryCounter}";
+                            _subqueryCounter++;
+                        } while (_reservedNames.Contains(subqueryTableAlias) || _reservedNames.Contains(aggAlias));
+                        _reservedNames.Add(subqueryTableAlias);
+                        _reservedNames.Add(aggAlias);
 
                         // 2. Map internal columns
                         var internalColNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);

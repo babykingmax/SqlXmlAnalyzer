@@ -1,0 +1,23 @@
+<Project>
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)src/SqlXmlAnalyzer.CrashHost/SqlXmlAnalyzer.CrashHost.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Target Name="CopyCrashHost" AfterTargets="Build">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)src/SqlXmlAnalyzer.CrashHost/SqlXmlAnalyzer.CrashHost.csproj"
+             Targets="GetTargetPath" RemoveProperties="TargetFramework" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="CrashHostTarget" />
+    </MSBuild>
+    <PropertyGroup>
+      <CrashHostOutputDirectory>@(CrashHostTarget->'%(RootDir)%(Directory)')</CrashHostOutputDirectory>
+    </PropertyGroup>
+    <ItemGroup>
+      <CrashHostFiles Include="$(CrashHostOutputDirectory)*" />
+    </ItemGroup>
+    <Error Condition="'@(CrashHostTarget)' == '' Or '@(CrashHostFiles)' == ''" Text="CrashHost build output was not found." />
+    <Copy SourceFiles="@(CrashHostFiles)" DestinationFolder="$(OutDir)CrashHost" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="PublishCrashHost" AfterTargets="Publish">
+    <MSBuild Projects="$(MSBuildThisFileDirectory)src/SqlXmlAnalyzer.CrashHost/SqlXmlAnalyzer.CrashHost.csproj"
+             Targets="Publish" Properties="Configuration=$(Configuration);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishDir=$(PublishDir)CrashHost/" />
+  </Target>
+</Project>

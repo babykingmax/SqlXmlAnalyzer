@@ -117,67 +117,67 @@ namespace SqlXmlAnalyzer.Tests
                 SamplingPercent = 100
             };
             Assert.Equal("Info", infoStat.Severity);
-            Assert.Equal("正常", infoStat.StatusText);
+            Assert.Equal("未见账龄/修改/采样线索", infoStat.StatusText);
 
-            // Test Warning: Age > 30
+            // Age is an informational clue, without a performance measurement.
             var warnAgeStat = new StatisticsInfo
             {
                 LastUpdate = DateTime.Now.AddDays(-40),
                 ModificationCount = 0,
                 SamplingPercent = 50
             };
-            Assert.Equal("Warning", warnAgeStat.Severity);
-            Assert.Equal("已过时", warnAgeStat.StatusText);
+            Assert.Equal("Info", warnAgeStat.Severity);
+            Assert.Equal("更新账龄线索（未证实失准）", warnAgeStat.StatusText);
 
-            // Test Warning: ModificationCount > 1000
+            // Modification count needs table size and distribution context.
             var warnModStat = new StatisticsInfo
             {
                 LastUpdate = DateTime.Now.AddDays(-5),
                 ModificationCount = 1500,
                 SamplingPercent = 100
             };
-            Assert.Equal("Warning", warnModStat.Severity);
-            Assert.Equal("频繁变动", warnModStat.StatusText);
+            Assert.Equal("Info", warnModStat.Severity);
+            Assert.Equal("修改量线索（需核对分布）", warnModStat.StatusText);
 
-            // Test Warning: LowSampling < 20
+            // Sampling rate alone does not measure estimation quality.
             var warnSampStat = new StatisticsInfo
             {
                 LastUpdate = DateTime.Now.AddDays(-5),
                 ModificationCount = 0,
                 SamplingPercent = 15
             };
-            Assert.Equal("Warning", warnSampStat.Severity);
-            Assert.Equal("低采样率", warnSampStat.StatusText);
+            Assert.Equal("Info", warnSampStat.Severity);
+            Assert.Equal("采样率线索（需核对估算）", warnSampStat.StatusText);
 
-            // Test Critical: Age > 90
+            // Large ages still do not establish a critical query problem.
             var critAgeStat = new StatisticsInfo
             {
                 LastUpdate = DateTime.Now.AddDays(-100),
                 ModificationCount = 0,
                 SamplingPercent = 100
             };
-            Assert.Equal("Critical", critAgeStat.Severity);
-            Assert.Equal("严重过时", critAgeStat.StatusText);
+            Assert.Equal("Info", critAgeStat.Severity);
+            Assert.Equal("更新账龄线索（未证实失准）", critAgeStat.StatusText);
 
-            // Test Critical: ModificationCount > 10000
+            // Large modification counts retain the same evidence boundary.
             var critModStat = new StatisticsInfo
             {
                 LastUpdate = DateTime.Now.AddDays(-5),
                 ModificationCount = 12000,
                 SamplingPercent = 100
             };
-            Assert.Equal("Critical", critModStat.Severity);
-            Assert.Equal("超高变动", critModStat.StatusText);
+            Assert.Equal("Info", critModStat.Severity);
+            Assert.Equal("修改量线索（需核对分布）", critModStat.StatusText);
 
-            // Test Critical: SamplingPercent < 5
+            // Very low sampling remains informational until estimates are checked.
             var critSampStat = new StatisticsInfo
             {
                 LastUpdate = DateTime.Now.AddDays(-5),
                 ModificationCount = 0,
                 SamplingPercent = 3
             };
-            Assert.Equal("Critical", critSampStat.Severity);
-            Assert.Equal("极低采样", critSampStat.StatusText);
+            Assert.Equal("Info", critSampStat.Severity);
+            Assert.Equal("采样率线索（需核对估算）", critSampStat.StatusText);
         }
     }
 }

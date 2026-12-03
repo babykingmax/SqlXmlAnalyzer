@@ -7,12 +7,14 @@ namespace SqlXmlAnalyzer.Core.Services
         string Extension,
         string Filter,
         PortableAnalysisReport Report,
-        FrameworkElement? ImageElement);
+        FrameworkElement? ImageElement,
+        bool RequireRedacted = false);
 
     public enum PortableReportExportStatus
     {
         Exported,
-        Cancelled
+        Cancelled,
+        Blocked
     }
 
     public sealed record PortableReportExportResult(
@@ -38,12 +40,17 @@ namespace SqlXmlAnalyzer.Core.Services
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(request.Report);
+            if (request.RequireRedacted)
+            {
+                Logger.Warning("Portable redacted sharing is unsupported; no report/image was written.");
+                return new PortableReportExportResult(PortableReportExportStatus.Blocked, null);
+            }
 
             string extension = NormalizeExtension(request.Extension);
             string? outputPath = _fileDialogService.ShowSaveFile(
                 new FileDialogRequest(
                     request.Filter,
-                    $"Save {extension.ToUpperInvariant()} analysis report",
+                    $"Save {extension.ToUpperInvariant()} analysis report（未脱敏，仅供本地诊断）",
                     $".{extension}",
                     request.Report.DefaultFileName));
 
@@ -58,7 +65,7 @@ namespace SqlXmlAnalyzer.Core.Services
                 extension,
                 outputPath,
                 request.Report.Title,
-                request.Report.Content,
+                Privacy.OutputPrivacy.MarkRaw(request.Report.Content),
                 request.ImageElement);
 
             return new PortableReportExportResult(

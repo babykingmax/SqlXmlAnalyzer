@@ -46,7 +46,7 @@ namespace SqlXmlAnalyzer.Tests
         }
 
         [Fact]
-        public void IdentifyPatterns_ParallelDeadlock_ReturnsPattern()
+        public void IdentifyPatterns_ParallelWorkersWithoutCycle_ReturnClue()
         {
             var graph = new DeadlockGraph();
             graph.Processes.Add(CreateProcess("p1", spid: "55", ecid: "1"));
@@ -54,12 +54,36 @@ namespace SqlXmlAnalyzer.Tests
 
             var patterns = DeadlockPatternAnalyzer.IdentifyPatterns(graph);
 
-            patterns.Should().ContainSingle();
-            patterns[0].TypeName.Should().Contain("Parallel Intra-Query Deadlock");
+            patterns.Should().Contain(p => p.RuleId == "RULE_DEADLOCK_PARALLEL" && p.TypeName == "Parallel Dependency Clues（并行依赖线索）");
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void Analyze_TwoSessionLockCycleWithParallelEvidence_DoesNotClaimIntraQueryDeadlock(bool hasExchange)
+        {
+            var document = DeadlockUnifiedGraphTests.Document(("a", "b", "ab"), ("b", "a", "ba"));
+            if (hasExchange)
+                document.Descendants("keylock").First().Name = "exchangeEvent";
+            else
+                document.Descendants("process").First().SetAttributeValue("ecid", "1");
+
+            var output = new DeadlockAnalysisService().Analyze(document);
+
+            output.Graph.Cycles.Should().ContainSingle();
+            output.Graph.Processes.Select(p => p.Spid).Distinct().Should().HaveCount(2);
+            var clue = output.Patterns.Single(p => p.RuleId == "RULE_DEADLOCK_PARALLEL");
+            clue.TypeName.Should().Be("Parallel Dependency Clues（并行依赖线索）");
+            clue.LikelyCause.Should().Contain("不能");
+            clue.Recommendation.Should().NotContain("Cost Threshold for Parallelism");
+            if (hasExchange)
+                clue.Evidence.Should().Contain(e => e.ResourceId != null && e.Value.Contains("exchangeEvent"));
+            else
+                clue.Evidence.Should().Contain(e => e.Value.Contains("ECID=1"));
         }
 
         [Fact]
-        public void IdentifyPatterns_ParallelDeadlock_WithOriginalDoc_ReturnsPattern()
+        public void IdentifyPatterns_ForeignDocument_DoesNotEstablishParallelEvidence()
         {
             var graph = new DeadlockGraph();
             graph.Processes.Add(CreateProcess("p1", spid: "55", ecid: "0"));
@@ -67,8 +91,7 @@ namespace SqlXmlAnalyzer.Tests
             var doc = System.Xml.Linq.XDocument.Parse("<ShowPlanXML xmlns=\"http://schemas.microsoft.com/sqlserver/2004/07/showplan\"><exchange/><parallelism/></ShowPlanXML>");
             var patterns = DeadlockPatternAnalyzer.IdentifyPatterns(graph, doc);
 
-            patterns.Should().ContainSingle();
-            patterns[0].TypeName.Should().Contain("Parallel Intra-Query Deadlock");
+            patterns.Should().NotContain(p => p.RuleId == "RULE_DEADLOCK_PARALLEL");
         }
 
         [Fact]
@@ -107,7 +130,7 @@ namespace SqlXmlAnalyzer.Tests
 
             var patterns = DeadlockPatternAnalyzer.IdentifyPatterns(graph);
 
-            patterns.Should().Contain(p => p.TypeName.Contains("Conversion Deadlock"));
+            patterns.Should().Contain(p => p.TypeName.Contains("Lock Conversion"));
         }
 
         [Fact]
@@ -174,13 +197,14 @@ namespace SqlXmlAnalyzer.Tests
         }
 
         [Fact]
-        public void IdentifyPatterns_CyclicDeadlock_ReturnsPattern()
+        public void IdentifyPatterns_EmptyGraph_DoesNotInventCycle()
         {
             var graph = new DeadlockGraph();
 
             var patterns = DeadlockPatternAnalyzer.IdentifyPatterns(graph);
 
-            patterns.Should().Contain(p => p.TypeName.Contains("Cyclic Deadlock"));
+            patterns.Should().Contain(p => p.TypeName.Contains("证据不足"));
+            patterns.Should().NotContain(p => p.TypeName.Contains("Cyclic Deadlock"));
         }
 
         [Fact]
@@ -196,7 +220,7 @@ namespace SqlXmlAnalyzer.Tests
         }
 
         [Fact]
-        public void IdentifyPatterns_BlitzLock_ReturnsPattern()
+        public void IdentifyPatterns_LockChain_ReturnsEvidenceWithoutExternalToolAttribution()
         {
             var graph = new DeadlockGraph();
             graph.Processes.Add(CreateProcess("p1"));
@@ -218,7 +242,8 @@ namespace SqlXmlAnalyzer.Tests
 
             var patterns = DeadlockPatternAnalyzer.IdentifyPatterns(graph);
 
-            patterns.Should().Contain(p => p.TypeName.Contains("sp_BlitzLock"));
+            patterns.Should().Contain(p => p.TypeName.Contains("Lock Chain Details"));
+            patterns.Should().NotContain(p => p.TypeName.Contains("sp_BlitzLock"));
         }
     }
 }

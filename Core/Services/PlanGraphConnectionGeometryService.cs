@@ -8,7 +8,9 @@ namespace SqlXmlAnalyzer.Core.Services
 
     public sealed record PlanGraphConnectionGeometryNode(
         double X,
-        double Y);
+        double Y,
+        double Width = PlanGraphNodeMetrics.Width,
+        double Height = PlanGraphNodeMetrics.Height);
 
     public sealed record PlanGraphConnectionPoint(
         double X,
@@ -16,10 +18,6 @@ namespace SqlXmlAnalyzer.Core.Services
 
     public sealed class PlanGraphConnectionGeometryService
     {
-        private const double NodeWidth = 228;
-        private const double NodeHeight = 70;
-        private const double HorizontalConnectionOffsetY = 35;
-        private const double VerticalConnectionOffsetX = 115;
 
         public double GetArrowAngle(PlanGraphConnectionLayout layout)
         {
@@ -41,15 +39,15 @@ namespace SqlXmlAnalyzer.Core.Services
                 return new PlanGraphConnectionPoint(
                     target == null || source.X > target.X
                         ? source.X
-                        : source.X + NodeWidth,
-                    source.Y + HorizontalConnectionOffsetY);
+                        : source.X + source.Width,
+                    source.Y + source.Height / 2);
             }
 
             return new PlanGraphConnectionPoint(
-                source.X + VerticalConnectionOffsetX,
+                source.X + source.Width / 2,
                 target == null || source.Y > target.Y
                     ? source.Y
-                    : source.Y + NodeHeight);
+                    : source.Y + source.Height);
         }
 
         public PlanGraphConnectionPoint CalculateTargetLocation(
@@ -66,15 +64,15 @@ namespace SqlXmlAnalyzer.Core.Services
             {
                 return new PlanGraphConnectionPoint(
                     source == null || source.X > target.X
-                        ? target.X + NodeWidth
+                        ? target.X + target.Width
                         : target.X,
-                    target.Y + HorizontalConnectionOffsetY);
+                    target.Y + target.Height / 2);
             }
 
             return new PlanGraphConnectionPoint(
-                target.X + VerticalConnectionOffsetX,
+                target.X + target.Width / 2,
                 source == null || source.Y > target.Y
-                    ? target.Y + NodeHeight
+                    ? target.Y + target.Height
                     : target.Y);
         }
 

@@ -1,0 +1,235 @@
+{
+  "RecordedAt": "2026-09-11T11:36:39.8129149+08:00",
+  "Scope": "PW-01 through PW-05; desktop presentation and navigation only",
+  "BaseCommit": "9351976d96c6e2bf89be7303712c4ca8139388de",
+  "SourceState": "Uncommitted working tree; source files verified unchanged since the accepted freeze",
+  "SourceFingerprint": {
+    "Count": 702,
+    "FrozenAt": "2026-09-11T11:31:56.0851056+08:00",
+    "ManifestSHA256": "CC75FAEC918095AB9063EB6866D08CAF9FAA789EFC2802982085441B957CE8F4"
+  },
+  "SourceManifestAlgorithm": "git ls-files for tracked and untracked nonignored *.cs, *.xaml, *.csproj, *.props, *.sln plus RuleConfiguration.json; sort unique paths; hash each file with SHA-256; hash the UTF-8 JSON manifest. Documentation and screenshots are separate artifacts.",
+  "Sdk": "10.0.401",
+  "TargetFrameworks": [
+    "net8.0",
+    "net8.0-windows"
+  ],
+  "Validation": [
+    {
+      "Configuration": "Debug",
+      "BuildCommand": "dotnet build SqlXmlAnalyzer.sln -c Debug -m:1 -t:Rebuild -warnaserror -v minimal",
+      "BuildWarnings": 0,
+      "BuildErrors": 0,
+      "ApplicationAssemblySHA256": "458172F80B18D88BC4597572B19EFC7E015F499936F937A903C7AE7DE93A535C",
+      "TestCommand": "dotnet test SqlXmlAnalyzer.Tests/SqlXmlAnalyzer.Tests.csproj -c Debug --no-build --blame-hang --blame-hang-timeout 120s",
+      "Total": 3138,
+      "Passed": 3138,
+      "Failed": 0,
+      "Skipped": 0,
+      "TestStarted": "2026-09-11T11:32:03.8313025+08:00",
+      "TestFinished": "2026-09-11T11:33:48.4751614+08:00",
+      "BuildLogSHA256": "B36F77E721DC5E6EE2259DFF790B63795970B2F73F7051D00DEDC7597C51B514",
+      "TestLogSHA256": "1B911B481CFB7C7E67970CCBB0C5D772CFAFC0B313230E2458CCA8457DB7E4B9",
+      "TrxSHA256": "FA50E12122ED282EA06986F9A83C2E2C547B175DA3E293ADA5BE99481EE014EC"
+    },
+    {
+      "Configuration": "Release",
+      "BuildCommand": "dotnet build SqlXmlAnalyzer.sln -c Release -m:1 -t:Rebuild -warnaserror -v minimal",
+      "BuildWarnings": 0,
+      "BuildErrors": 0,
+      "ApplicationAssemblySHA256": "80539A326A3FEF9C163457BB9E03AEB3133F8022E34B21BEF00B7BF1490716B8",
+      "TestCommand": "dotnet test SqlXmlAnalyzer.Tests/SqlXmlAnalyzer.Tests.csproj -c Release --no-build --blame-hang --blame-hang-timeout 120s",
+      "Total": 3138,
+      "Passed": 3138,
+      "Failed": 0,
+      "Skipped": 0,
+      "TestStarted": "2026-09-11T11:33:57.7727011+08:00",
+      "TestFinished": "2026-09-11T11:35:32.1176006+08:00",
+      "BuildLogSHA256": "73E7A809C1885A19BBE51222DF9EE83082F9CB92579A5B8E66A762153C2D155E",
+      "TestLogSHA256": "BCFF48253FF406B5AB657F0A601C6F21115480B780B58A4A7CF8F566C962747F",
+      "TrxSHA256": "5FF8F5632C8F75643D0B0F004FF564E0AFD2D0BE15EBF8C6AC959882657BEF2F"
+    }
+  ],
+  "ProductionWpf": {
+    "Configuration": "Release",
+    "Passed": true,
+    "Assertions": 562,
+    "BindingErrors": 0,
+    "TooltipAssertions": 20,
+    "TooltipThemeSequence": [
+      "light",
+      "dark",
+      "light"
+    ],
+    "LayoutCases": 24,
+    "MinimumNetCanvasHeightRatio": 0.6536780540017074,
+    "MaximumNetCanvasHeightRatio": 0.7958468860571482,
+    "ReadingZoomValues": [
+      1
+    ],
+    "ObservedHostDpiScales": [
+      1
+    ],
+    "EquivalentScalePercentages": [
+      100,
+      125,
+      150,
+      200
+    ],
+    "PixelResolutions": [
+      "1280x720",
+      "1366x768",
+      "1920x1080"
+    ],
+    "LargePlanTasks": [
+      {
+        "Nodes": 100,
+        "ElapsedMs": 3359,
+        "VisibleNodes": 64
+      },
+      {
+        "Nodes": 1000,
+        "ElapsedMs": 2564,
+        "VisibleNodes": 64
+      },
+      {
+        "Nodes": 5000,
+        "ElapsedMs": 3951,
+        "VisibleNodes": 64
+      }
+    ],
+    "LargePlanShape": "Synthetic wide fanout; deep chains and multiple roots are separate topology/navigation regression cases. Production XML depth limits are unchanged.",
+    "TimingScope": "Whole synthetic task including analysis, graph, overview, navigation, screenshots and dispatcher settling; not a renderer benchmark or SQL execution measurement.",
+    "DistinctScreenshotNamesProduced": 45,
+    "ArchivedScreenshots": 21,
+    "EvidenceKind": "Production MainWindow, ViewModel and WPF XAML rendered off-screen. Equivalent DIP and bitmap scale do not certify physical display DPI or physical input.",
+    "ProbeResultSHA256": "049BB5123CFA96C2502C64DF7D9503F5978A6A79CD8EC806C809D64A349B41B1",
+    "TooltipResultSHA256": "6832004939929243EE017B952C738BBC427DBCBFD84DC5FCED21C39A12A3AE92",
+    "ProbeHarnessSHA256": "E1BE07D8204E436939824C1FA87E88C586FCDD2F8EFA7DF86ABD6557C3D78CA1",
+    "ProbeRunnerSHA256": "B55D2BB16F02D837A98E4393FEEE8496C7B5A72EEC69275F3C334A26A34AEEEE"
+  },
+  "ManualAcceptance": {
+    "Status": "Pending",
+    "Items": [
+      "Physical Windows DPI at 100%-200% and cross-monitor changes",
+      "Physical mouse, keyboard and assistive technology",
+      "DBA task: select statement, find operator, read facts, inspect evidence, return"
+    ],
+    "Reason": "This session has no native desktop input interface. Off-screen rendering and routed-event tests are recorded separately."
+  },
+  "Compatibility": "No CLI, rule ID, default severity, parser or report serialization changes; deadlock and A/B workspace redesign excluded.",
+  "RawEvidenceDirectory": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\SqlXmlAnalyzer-PW01-05-20260911-104705",
+  "DevelopmentIterations": "Intermediate failed builds/tests and the earlier net-canvas failure remain in the raw evidence directory. They are not final passing results. Historical DUMP interruption evidence remains archived separately; this work does not claim to fix the DUMP implementation.",
+  "Artifacts": [
+    {
+      "Path": "readable-first-20260911/dark-1280x720-200.png",
+      "Bytes": 124106,
+      "SHA256": "46785E513F599AB08252C855F203DF531875F1329BCFC836C10E390D9C442876"
+    },
+    {
+      "Path": "readable-first-20260911/dark-1366x768-150.png",
+      "Bytes": 99616,
+      "SHA256": "A48150565D0E48DCFFDBF0A55E5584B085E04ABBD0C9697619DAE39CD6D1FE1C"
+    },
+    {
+      "Path": "readable-first-20260911/dark-1920x1080-100.png",
+      "Bytes": 138944,
+      "SHA256": "800E697B011577E037CBDB2F60EE940580E6A757057AD44056E348561F59F389"
+    },
+    {
+      "Path": "readable-first-20260911/default-workspace.png",
+      "Bytes": 146015,
+      "SHA256": "96689FD1CC640DF6546CE63E911184D58710AB5C6867BA57D9FD475B2368A22B"
+    },
+    {
+      "Path": "readable-first-20260911/evidence.png",
+      "Bytes": 266459,
+      "SHA256": "1098329B32A2506A28587534A98F04212244826522B5A5B1D2BC478022416F6C"
+    },
+    {
+      "Path": "readable-first-20260911/hotspots.png",
+      "Bytes": 264778,
+      "SHA256": "D654668BDDAF47CF71977ED6DFAC8E33FD943DFB1FD4435B431915ECBD2F1007"
+    },
+    {
+      "Path": "readable-first-20260911/issues-navigation.png",
+      "Bytes": 201034,
+      "SHA256": "CEEFB3D90BA902F1F0540D2088AA8395374D204CBF0F1D091FE45968000A98C1"
+    },
+    {
+      "Path": "readable-first-20260911/large-plan-boundary.png",
+      "Bytes": 237776,
+      "SHA256": "AE21D337D29C289B83A5C72F233C362E2C4CC669AC7B4F3638E6BC2AEEFA714C"
+    },
+    {
+      "Path": "readable-first-20260911/large-plan-small-viewport.png",
+      "Bytes": 119766,
+      "SHA256": "4FB0A8B9E3F0533D50A1C9BD4EF71A15A8B36EFD509CDD5C5685802CA0A0ADF6"
+    },
+    {
+      "Path": "readable-first-20260911/layout-balanced-horizontal-light.png",
+      "Bytes": 156769,
+      "SHA256": "44A078481605B499206BF332E3E49424768E62C1A4449A6B9282F942B64AAD4F"
+    },
+    {
+      "Path": "readable-first-20260911/layout-matrix.json",
+      "Bytes": 6561,
+      "SHA256": "C80F9CE0F7B1998E5E9D03A4DE1F55A4678975E42C95BDC6165959000EE9F7EA"
+    },
+    {
+      "Path": "readable-first-20260911/layout-uneven-vertical-dark.png",
+      "Bytes": 125500,
+      "SHA256": "8A9BA2D885E05A8F131A949400C8330299281C350DB98770CEBE9D00E95F52EC"
+    },
+    {
+      "Path": "readable-first-20260911/light-1280x720-200.png",
+      "Bytes": 121045,
+      "SHA256": "B62BB6CA31DF634CB17BDEB07FDDDA060ADD530AF90C046217FB4B2A8406988E"
+    },
+    {
+      "Path": "readable-first-20260911/light-1366x768-100.png",
+      "Bytes": 128606,
+      "SHA256": "B2DBAE6AB513A52883E51618A0C2218B82D4AF0C09614476DC1A03147590E5D6"
+    },
+    {
+      "Path": "readable-first-20260911/light-1920x1080-100.png",
+      "Bytes": 138080,
+      "SHA256": "5ADF66EFB8EA38CE83C07C31FE128D0B7EDBDA30CD7ADF4411370992B700CC98"
+    },
+    {
+      "Path": "readable-first-20260911/overview-100.png",
+      "Bytes": 153851,
+      "SHA256": "AB1B3AF1BF58B04AAEF04DF40C1A65AEAAAC33F30F6887A679C5FD9270484F53"
+    },
+    {
+      "Path": "readable-first-20260911/overview-1000.png",
+      "Bytes": 132384,
+      "SHA256": "2137033C19763D773178F138179326B9181B092B9D89A9BA59C6EB3097DDE26C"
+    },
+    {
+      "Path": "readable-first-20260911/overview-5000.png",
+      "Bytes": 131124,
+      "SHA256": "78AB10B0A91883BCEB6CBAA001058C47B7DBC14AEFFB7658DCAB593D852353FB"
+    },
+    {
+      "Path": "readable-first-20260911/statistics-dark.png",
+      "Bytes": 235903,
+      "SHA256": "0F340D8CC9CD6E8ABDC3E605A90AD887089C9B3A695101315D1657773593EC0B"
+    },
+    {
+      "Path": "readable-first-20260911/statistics-light.png",
+      "Bytes": 231216,
+      "SHA256": "8D2F0A47C2015CB332228EF34111A2C02302D42BC01F5512AA4FA718EFB5979F"
+    },
+    {
+      "Path": "readable-first-20260911/tooltip-dark.png",
+      "Bytes": 102617,
+      "SHA256": "6EE0312E67A4F0910BBF614E9382539EAC155F811C0241183A05CB018579F31A"
+    },
+    {
+      "Path": "readable-first-20260911/tooltip-light.png",
+      "Bytes": 100622,
+      "SHA256": "140BC614C2CF3723347054F88F6C9151AD2241872279E2C10C115A31F122EE75"
+    }
+  ]
+}

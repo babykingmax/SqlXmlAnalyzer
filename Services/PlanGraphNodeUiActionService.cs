@@ -12,7 +12,7 @@ namespace SqlXmlAnalyzer.Services
             XElement relOp,
             XNamespace ns,
             double residualIoThreshold,
-            int residualIoMinRowsRead)
+            int residualIoMinRowsRead, Core.Rules.PlanDiagnosticReport? report = null)
         {
             ArgumentNullException.ThrowIfNull(relOp);
             ArgumentNullException.ThrowIfNull(ns);
@@ -23,12 +23,17 @@ namespace SqlXmlAnalyzer.Services
                     ns,
                     new Core.Services.PlanGraphNodeWarningSettings(
                         residualIoThreshold,
-                        residualIoMinRowsRead));
+                        residualIoMinRowsRead), report);
 
             var vm = new PlanNodeViewModel
             {
                 RawElement = node.RawElement,
+                Facts = node.Facts,
+                Diagnostics = node.Diagnostics,
                 NodeId = node.NodeId,
+                Identity = node.Identity,
+                SourceLocation = node.SourceLocation,
+                ObjectReferences = node.ObjectReferences,
                 PhysicalOp = node.PhysicalOp,
                 LogicalOp = node.LogicalOp,
                 ExecutionMode = node.ExecutionMode,
@@ -49,6 +54,7 @@ namespace SqlXmlAnalyzer.Services
                 ActualExecutions = node.ActualExecutions,
                 ActualRows = node.ActualRows,
                 ActualRowsRead = node.ActualRowsRead,
+                HasActualRows = node.HasActualRows,
                 ActualRowsNum = node.ActualRowsNum,
                 EstimatedOperatorCost = node.EstimatedOperatorCost,
                 EstimatedSubtreeCostStr = node.EstimatedSubtreeCostStr,
@@ -70,10 +76,21 @@ namespace SqlXmlAnalyzer.Services
                 PartitionRange = node.PartitionRange,
                 IsParallel = node.IsParallel,
                 Warnings = node.Warnings,
+                DiagnosticStatusText = node.DiagnosticStatusText,
                 NodeSeverity = node.NodeSeverity,
                 OperatorType = node.OperatorType,
                 Location = new Point(50, 50)
             };
+
+            vm.OperatorDiagnostics = Core.Services.PlanDiagnosticPresentationIndex.For(report ?? node.Diagnostics!).ForOperator(node.Identity);
+            vm.OperatorNotices = node.OperatorNotices;
+            vm.Warnings = string.Join(Environment.NewLine, new[] { node.OperatorNotices,
+                string.Join(Environment.NewLine, vm.OperatorDiagnostics.OwnedFindings.Select(Core.Rules.DiagnosticTextFormatter.FormatDiagnostic)) }
+                .Where(text => !string.IsNullOrWhiteSpace(text)));
+            vm.NodeSeverity = vm.OperatorDiagnostics.HighestSeverity?.ToString() ?? (node.OperatorNotices.Length > 0 ? "Warning" : "Info");
+            if (vm.NodeSeverity == "Info" && node.OperatorNotices.Length > 0) vm.NodeSeverity = "Warning";
+            vm.DiagnosticStatusText = vm.OperatorDiagnostics.OwnedCheckRuns.Count == 0 ? "" : vm.OperatorDiagnostics.StatusSummary
+                + Environment.NewLine + string.Join(Environment.NewLine, vm.OperatorDiagnostics.OwnedCheckRuns.Select(Core.Rules.DiagnosticTextFormatter.FormatRun));
 
             var iconInfo = PhysicalOpToIconMapper.Map(node.PhysicalOp);
             vm.IconGeometry = iconInfo.Geometry;

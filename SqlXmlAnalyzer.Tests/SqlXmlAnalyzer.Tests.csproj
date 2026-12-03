@@ -12,6 +12,8 @@
     <EmbeddedResource Include="TestData\*.sqlplan" />
     <EmbeddedResource Include="TestData\*.xdl" />
     <EmbeddedResource Include="Resources\*.sqlplan" />
+    <EmbeddedResource Include="TestData\Schemas\*.xsd" />
+    <EmbeddedResource Include="TestData\Compatibility\*" />
   </ItemGroup>
 
   <ItemGroup>
@@ -24,6 +26,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Compile Include="..\DOCS\verification\enhancement\G5\CompatibilityHook.cs.txt" Link="G5CompatibilityHook.cs" />
   </ItemGroup>
 
   <ItemGroup>

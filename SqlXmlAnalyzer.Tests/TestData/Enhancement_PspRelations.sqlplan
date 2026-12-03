@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic shape based on Microsoft PSP ShowPlan documentation. IDs and data are invented. -->
+<ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.571" Build="16.0.1000.6">
+  <BatchSequence><Batch><Statements>
+    <StmtSimple StatementId="1" StatementText="SELECT ItemId FROM dbo.SyntheticItems WHERE CategoryId = @category" QueryHash="0xAA" CardinalityEstimationModelVersion="160">
+      <Dispatcher><ParameterSensitivePredicate LowBoundary="10" HighBoundary="1e+06"><StatisticsInfo Database="[Synthetic]" Schema="[dbo]" Table="[SyntheticItems]" Statistics="[CategoryId]"/><Predicate><ScalarOperator ScalarString="[Synthetic].[dbo].[SyntheticItems].[CategoryId]=[@category]"/></Predicate></ParameterSensitivePredicate></Dispatcher>
+    </StmtSimple>
+    <StmtSimple StatementId="1" StatementText="SELECT ItemId FROM dbo.SyntheticItems WHERE CategoryId = @category option (PLAN PER VALUE(ObjectID = 0, QueryVariantID = 1, predicate_range([Synthetic].[dbo].[SyntheticItems].[CategoryId] = @category, 10, 1e+06)))" QueryHash="0xAA">
+      <Dispatcher><ParameterSensitivePredicate LowBoundary="10" HighBoundary="1e+06"><Predicate><ScalarOperator ScalarString="[Synthetic].[dbo].[SyntheticItems].[CategoryId]=[@category]"/></Predicate></ParameterSensitivePredicate></Dispatcher>
+      <QueryPlan QueryVariantID="1"><RelOp NodeId="0" PhysicalOp="Index Seek" LogicalOp="Index Seek"/></QueryPlan>
+    </StmtSimple>
+    <StmtSimple StatementId="1" StatementText="SELECT ItemId FROM dbo.SyntheticItems WHERE CategoryId = @category option (PLAN PER VALUE(ObjectID = 0, QueryVariantID = 2, predicate_range([Synthetic].[dbo].[SyntheticItems].[CategoryId] = @category, 10, 1e+06)))" QueryHash="0xAA">
+      <QueryPlan QueryVariantID="2"><RelOp NodeId="0" PhysicalOp="Table Scan" LogicalOp="Table Scan"/></QueryPlan>
+    </StmtSimple>
+  </Statements></Batch></BatchSequence>
+</ShowPlanXML>

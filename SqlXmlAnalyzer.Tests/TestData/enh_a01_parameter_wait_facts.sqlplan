@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetic, schema-valid contract fixture. Values do not represent a production workload. -->
+<ShowPlanXML xmlns="http://schemas.microsoft.com/sqlserver/2004/07/showplan" Version="1.539" Build="15.0.2000.5">
+  <BatchSequence><Batch><Statements>
+    <StmtSimple StatementId="1" StatementType="SELECT" StatementText="SELECT @p;" StatementEstRows="1" StatementSubTreeCost="0.001" QueryHash="0xA001" QueryPlanHash="0xB001">
+      <QueryPlan>
+        <WaitStats><Wait WaitType="PAGEIOLATCH_SH" WaitTimeMs="125" WaitCount="5"/><Wait WaitType="FUTURE_ENGINE_WAIT" WaitTimeMs="7" WaitCount="1"/></WaitStats>
+        <RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" AvgRowSize="4" EstimateCPU="0.001" EstimateIO="0" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" Parallel="false" EstimatedTotalSubtreeCost="0.001">
+          <OutputList/><ConstantScan/>
+        </RelOp>
+        <ParameterList><ColumnReference Column="@p" ParameterDataType="int" ParameterCompiledValue="(0001)" ParameterRuntimeValue="(+1)"/></ParameterList>
+      </QueryPlan>
+    </StmtSimple>
+    <StmtSimple StatementId="2" StatementType="SELECT" StatementText="SELECT @p;" StatementEstRows="1" StatementSubTreeCost="0.001" QueryHash="0xA002" QueryPlanHash="0xB002">
+      <QueryPlan>
+        <WaitStats><Wait WaitType="LCK_M_S" WaitTimeMs="250" WaitCount="2"/></WaitStats>
+        <RelOp NodeId="0" PhysicalOp="Constant Scan" LogicalOp="Constant Scan" AvgRowSize="4" EstimateCPU="0.001" EstimateIO="0" EstimateRebinds="0" EstimateRewinds="0" EstimateRows="1" Parallel="false" EstimatedTotalSubtreeCost="0.001">
+          <OutputList/><ConstantScan/>
+        </RelOp>
+        <ParameterList>
+          <ColumnReference Column="@p" ParameterDataType="int" ParameterCompiledValue="(1)" ParameterRuntimeValue="(9)"/>
+          <ColumnReference Column="@missing" ParameterDataType="nvarchar(20)" ParameterCompiledValue="N'known'"/>
+          <ColumnReference Column="@nullable" ParameterDataType="int" ParameterCompiledValue="NULL" ParameterRuntimeValue="(NULL)"/>
+        </ParameterList>
+      </QueryPlan>
+    </StmtSimple>
+  </Statements></Batch></BatchSequence>
+</ShowPlanXML>

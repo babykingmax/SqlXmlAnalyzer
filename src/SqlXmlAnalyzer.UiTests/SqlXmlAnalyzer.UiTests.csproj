@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <WindowsSdkPackageVersion>10.0.19041.57</WindowsSdkPackageVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="FlaUI.UIA3" />
+    <Reference Include="SqlXmlAnalyzer.Core"><HintPath>$(FrozenAppRoot)/SqlXmlAnalyzer.Core.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="System.Text.Json"><HintPath>$(FrozenAppRoot)/System.Text.Json.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="System.Text.Encodings.Web"><HintPath>$(FrozenAppRoot)/System.Text.Encodings.Web.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="System.IO.Pipelines"><HintPath>$(FrozenAppRoot)/System.IO.Pipelines.dll</HintPath><Private>true</Private></Reference>
+    <None Update="Fixtures/ui-expected.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequireFrozenXmlReader" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(FrozenAppRoot)/SqlXmlAnalyzer.Core.dll')" Text="Build with -p:FrozenAppRoot=&lt;fixed app&gt;; Core is used only for safe XML and diagnostics, never its analyzer or ViewModel." />
+  </Target>
+</Project>

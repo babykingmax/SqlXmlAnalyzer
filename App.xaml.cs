@@ -11,15 +11,43 @@ using SqlXmlAnalyzer.Analysis;
 using SqlXmlAnalyzer.Refactoring;
 using SqlXmlAnalyzer.Refactoring.Rules;
 using SqlXmlAnalyzer.Core.Configuration;
+using SqlXmlAnalyzer.Core.Diagnostics;
+using Microsoft.Extensions.Logging;
 
 namespace SqlXmlAnalyzer
 {
     public partial class App : System.Windows.Application
     {
         public static IServiceProvider ServiceProvider { get; private set; } = null!;
+        private GlobalExceptionHandlers? _exceptionHandlers;
+        private CrashCaptureSession? _crashSession;
+        private readonly FatalExceptionBoundary _fatalBoundary = new();
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            Logger.Initialize();
+            using var operation = LogContext.BeginOperation("WPF.Startup");
+            try { StartApplication(e); }
+            catch (Exception exception)
+            {
+                // Keep the startup identity alive while recording failures from
+                // initialization, including failures before a window exists.
+                _fatalBoundary.Handle(exception, "WPF.Startup",
+                    () => { foreach (Window window in Windows) window.IsEnabled = false; }, Shutdown);
+            }
+        }
+
+        private void StartApplication(StartupEventArgs e)
+        {
+            _exceptionHandlers = new GlobalExceptionHandlers();
+            _crashSession = CrashCaptureSession.Start();
+            DispatcherUnhandledException += (_, args) =>
+            {
+                // Dispatcher has no operation-isolation proof: continuing can reuse corrupted state.
+                args.Handled = true;
+                _fatalBoundary.Handle(args.Exception, "WPF.DispatcherUnhandledException",
+                    () => { foreach (Window window in Windows) window.IsEnabled = false; }, Shutdown);
+            };
             base.OnStartup(e);
 
             var serviceCollection = new ServiceCollection();
@@ -30,9 +58,21 @@ namespace SqlXmlAnalyzer
             if (Core.Services.CliService.HandleCommandLineArgs(e.Args))
 
             {
-                Shutdown();
+                Shutdown(Environment.ExitCode);
                 return;
             }
+
+            if (_crashSession == null)
+                MessageBox.Show("进程外崩溃捕获器未就绪。请检查安装包中的 CrashHost 文件及调试器占用情况；详细原因见本地错误日志。", "诊断能力受限", MessageBoxButton.OK, MessageBoxImage.Warning);
+            string crashRoot = _crashSession != null ? Path.GetDirectoryName(_crashSession.DirectoryPath)!
+                : Path.Combine(ApplicationDataPaths.Root, "dumps");
+            try
+            {
+                var interrupted = IncidentRetention.FindInterrupted(crashRoot);
+                if (interrupted.Count > 0)
+                    MessageBox.Show($"发现 {interrupted.Count} 起此前未正常结束的诊断记录。请在本地诊断目录检查；残片不代表转储成功。", "上次运行诊断", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception exception) { Logger.Event(SqlXmlAnalyzer.LogLevel.Error, "DIAGNOSTIC_RECOVERY_FAILED", "无法读取上次运行状态。", exception); }
 
             var configurationResult = RuleConfigurationLoader.Load();
             if (configurationResult.Warnings.Count > 0)
@@ -46,81 +86,12 @@ namespace SqlXmlAnalyzer
             else if (!configurationResult.IsSuccess)
             {
                 MessageBox.Show(
-                    string.Join(Environment.NewLine, configurationResult.Errors),
+                    string.Join(Environment.NewLine, configurationResult.Errors) + Environment.NewLine
+                        + "请打开左侧“规则配置”，修复配置或恢复默认草稿后应用。有效配置应用前不能分析执行计划。",
                     "规则配置错误",
                     MessageBoxButton.OK,
                     MessageBoxImage.Error);
-                Shutdown();
-                return;
             }
-
-            // ==================== 初始化全局日志系统（GUI 专用配置） ====================
-            try
-            {
-                // 【修改后】默认日志目录：应用程序同级目录下的 log 文件夹
-                // 例如：D:\Tools\SqlXmlAnalyzer\log\SqlXmlAnalyzer_20260601_103000.log
-                string baseDirectory = AppDomain.CurrentDomain.BaseDirectory;
-                string defaultLogDir = Path.Combine(baseDirectory, "log");
-
-                Directory.CreateDirectory(defaultLogDir);
-
-                string defaultLogFile = Path.Combine(defaultLogDir,
-                    $"SqlXmlAnalyzer_{DateTime.Now:yyyyMMdd_HHmmss}.log");
-
-                Logger.Initialize(
-                    forceVerbose: false,
-                    logLevel: Logger.IsDebugMode ? LogLevel.Debug : LogLevel.Info,
-                    customLogFilePath: defaultLogFile,
-                    enableFileLogging: true
-                );
-
-                Logger.Info("=== SqlXmlAnalyzer WPF 应用启动 ===");
-                Logger.Info($"日志文件: {Logger.LogFilePath}");
-            }
-            catch (Exception logEx)
-            {
-                // 即使日志初始化失败，也要尽量记录（兜底）
-                try
-                {
-                    // 兜底1：尝试写入应用程序目录下的 log 文件夹
-                    string baseDir = AppDomain.CurrentDomain.BaseDirectory;
-                    string fallbackDir = Path.Combine(baseDir, "log");
-                    Directory.CreateDirectory(fallbackDir);
-                    string fallbackLog = Path.Combine(fallbackDir, "SqlXmlAnalyzer_startup_error.log");
-                    File.AppendAllText(fallbackLog, $"[{DateTime.Now}] Logger 初始化失败: {logEx}\r\n");
-
-                    // 兜底2：同时也写一份到桌面，方便用户快速找到
-                    string desktopFallback = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "SqlXmlAnalyzer_crash.log");
-                    File.AppendAllText(desktopFallback, $"[{DateTime.Now}] Logger 初始化失败: {logEx}\r\n");
-                }
-                catch { }
-            }
-
-            // ==================== 全局异常捕获（确保所有错误都进日志） ====================
-            // UI 线程未处理异常
-            this.DispatcherUnhandledException += (sender, args) =>
-            {
-                Logger.Critical("UI 线程未处理异常 (DispatcherUnhandledException)", args.Exception);
-                Logger.Flush();
-                args.Handled = true; // 防止应用直接崩溃
-                ShowFriendlyError("界面操作时发生错误", args.Exception);
-            };
-
-            // 非 UI 线程未处理异常
-            AppDomain.CurrentDomain.UnhandledException += (sender, args) =>
-            {
-                var ex = args.ExceptionObject as Exception;
-                Logger.Critical("应用程序域未处理异常 (AppDomain.UnhandledException)", ex);
-                Logger.Flush();
-            };
-
-            // Task 异步未观察异常
-            TaskScheduler.UnobservedTaskException += (sender, args) =>
-            {
-                Logger.Critical("异步任务未观察异常 (UnobservedTaskException)", args.Exception);
-                Logger.Flush();
-                args.SetObserved(); // 防止进程终止
-            };
 
             var mainWindow = ServiceProvider.GetRequiredService<MainWindow>();
             if (e.Args.Length > 0 && File.Exists(e.Args[0]))
@@ -135,10 +106,24 @@ namespace SqlXmlAnalyzer
 
         private void ConfigureServices(IServiceCollection services)
         {
-            services.AddLogging();
+            services.AddLogging(logging =>
+            {
+                logging.ClearProviders();
+                logging.AddProvider(new ApplicationLoggerProvider());
+                logging.SetMinimumLevel(Microsoft.Extensions.Logging.LogLevel.Trace);
+            });
+            services.AddSingleton<IUnexpectedErrorReporter>(UnexpectedErrorReporter.Shared);
+            services.AddSingleton<RuleConfigurationSession>();
             services.AddSingleton<IFileHandler, PhysicalFileHandler>();
+            services.AddSingleton<ISqlWritebackFileSystem, PhysicalSqlWritebackFileSystem>();
+            services.AddSingleton<ISqlWritebackService, SqlWritebackService>();
             services.AddSingleton<IResultReporter>(sp => new ConsoleResultReporter { ShowSql = false });
-            services.AddSingleton<IAnalysisEngine>(sp => new SqlXmlAnalysisEngine());
+            services.AddSingleton<IAnalysisEngine>(sp => new SqlXmlAnalysisEngine(ruleEngineFactory: () =>
+            {
+                var engine = new Core.Rules.RuleEngine(configuration: sp.GetRequiredService<RuleConfigurationSession>().Capture());
+                engine.RegisterDefaultRules();
+                return engine;
+            }));
             services.AddSingleton<IRuleFilter, DefaultRuleFilter>();
 
             // Rules
@@ -213,7 +198,7 @@ namespace SqlXmlAnalyzer
 
         protected override void OnExit(ExitEventArgs e)
         {
-            Logger.Info("=== SqlXmlAnalyzer WPF 应用正常关闭 ===");
+            Logger.Info("=== SqlXmlAnalyzer WPF 应用退出 ===");
             if (ServiceProvider?.GetService<TemporaryFileManager>() is { } temporaryFileManager)
             {
                 temporaryFileManager.Dispose();
@@ -223,15 +208,17 @@ namespace SqlXmlAnalyzer
                 coordinator.Dispose();
             }
             Logger.Shutdown();
+            _crashSession?.Dispose();
+            _exceptionHandlers?.Dispose();
             base.OnExit(e);
         }
 
-        private void ShowFriendlyError(string title, Exception ex)
+        private void ShowFriendlyError(string title, Exception ex, string? diagnostic = null)
         {
             // 这里可以弹出友好提示，同时错误已经记录到日志
-            string logLocation = Logger.LogFilePath ?? "应用程序目录下的 log 文件夹";
+            string logLocation = Logger.LogFilePath ?? Logger.GetLogDirectory();
             MessageBox.Show(
-                $"{title}\n\n详细信息已记录到日志文件：\n{logLocation}\n\n错误摘要：{ex.Message}",
+                $"{title}\n\n日志文件：\n{logLocation}\n\n错误摘要：{diagnostic ?? ex.Message}",
                 "SqlXmlAnalyzer 错误",
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);

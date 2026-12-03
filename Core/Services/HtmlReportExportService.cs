@@ -24,12 +24,14 @@ namespace SqlXmlAnalyzer.Core.Services
     }
 
     public sealed record HtmlReportExportRequest(
-        HtmlAnalysisReport Report);
+        HtmlAnalysisReport Report,
+        bool RequireRedacted = false);
 
     public enum HtmlReportExportStatus
     {
         Exported,
-        Cancelled
+        Cancelled,
+        Blocked
     }
 
     public sealed record HtmlReportExportResult(
@@ -55,12 +57,17 @@ namespace SqlXmlAnalyzer.Core.Services
         {
             ArgumentNullException.ThrowIfNull(request);
             ArgumentNullException.ThrowIfNull(request.Report);
+            if (request.RequireRedacted)
+            {
+                Logger.Warning("HTML redacted sharing is unsupported; no output was written.");
+                return new HtmlReportExportResult(HtmlReportExportStatus.Blocked, null);
+            }
 
             HtmlAnalysisReport report = request.Report;
             string? outputPath = _fileDialogService.ShowSaveFile(
                 new FileDialogRequest(
                     "HTML report (*.html)|*.html",
-                    $"Save {report.AnalysisType} analysis report",
+                    $"Save {report.AnalysisType} analysis report（未脱敏，仅供本地诊断）",
                     ".html",
                     report.DefaultFileName));
 

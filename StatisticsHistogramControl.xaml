@@ -6,8 +6,9 @@
              xmlns:materialDesign="http://materialdesigninxaml.net/winfx/xaml/themes"
              mc:Ignorable="d" 
              d:DesignHeight="550" d:DesignWidth="950"
-             Background="{DynamicResource MaterialDesignPaper}">
-    <Grid Margin="12">
+             Background="{DynamicResource MaterialDesignPaper}" Foreground="{DynamicResource TextBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+    <Grid Margin="12" MinHeight="560" MinWidth="600">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
@@ -17,20 +18,25 @@
         <!-- 1. Header Information -->
         <materialDesign:Card Grid.Row="0" Padding="12" materialDesign:ElevationAssist.Elevation="Dp1" Margin="0,0,0,12">
             <Grid>
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                        <materialDesign:PackIcon Kind="ChartBar" Width="20" Height="20" Foreground="{DynamicResource MaterialDesignPrimaryBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Text="参数嗅探与真实统计直方图分析" FontWeight="Bold" FontSize="14" Foreground="{DynamicResource MaterialDesignBody}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                        <materialDesign:PackIcon Kind="ChartBar" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="参数与统计证据" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
-                    <TextBlock Text="本工具提取执行计划中的编译/运行时参数值。导入真实的统计直方图可精准对比评估参数分布偏差和 Cardinality Estimation 失真。" 
-                               Foreground="Gray" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                    <TextBlock Text="导入统计直方图可辅助观察编译/运行时参数分布。图中按 EQ_ROWS 或 AVG_RANGE_ROWS 说明行数，不能替代 SQL Server 基数估算。"
+                               Foreground="{DynamicResource SecondaryTextBrush}" FontSize="11" TextWrapping="Wrap" Margin="0,4,0,0"/>
                 </StackPanel>
-                <Border Grid.Column="1" VerticalAlignment="Center" Background="#0A0078D7" BorderBrush="{DynamicResource MaterialDesignPrimaryBrush}" BorderThickness="1" CornerRadius="4" Padding="8,4" Margin="12,0,0,0">
-                    <TextBlock x:Name="TxtStatus" Text="当前显示：概念性教学模拟图表" FontSize="11.5" Foreground="{DynamicResource MaterialDesignPrimaryBrush}" FontWeight="SemiBold"/>
+                <Border Grid.Row="1" Grid.ColumnSpan="2" VerticalAlignment="Center" Background="{DynamicResource BackgroundBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="4" Padding="8,6" Margin="0,8,0,0">
+                    <StackPanel>
+                        <TextBlock x:Name="TxtStatus" Text="尚未载入参数或统计证据" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource TextBrush}"/>
+                        <TextBlock x:Name="TxtParameterSource" Text="参数来源：未采集" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource SecondaryTextBrush}" Margin="0,4,0,0"/>
+                        <CheckBox x:Name="TeachingModeSwitch" Content="查看教学模拟（不是当前数据分布）" IsEnabled="False" Checked="TeachingMode_Changed" Unchecked="TeachingMode_Changed" FontSize="12" Margin="0,7,0,0"/>
+                    </StackPanel>
                 </Border>
             </Grid>
         </materialDesign:Card>
@@ -51,9 +57,9 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <materialDesign:PackIcon Kind="CodeParentheses" Width="20" Height="20" Foreground="{DynamicResource MaterialDesignPrimaryBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Text="当前检测参数:" FontWeight="SemiBold" FontSize="13" Foreground="Gray" Margin="8,0,4,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtParamName" Text="@Param1" Foreground="{DynamicResource MaterialDesignPrimaryBrush}" FontWeight="Bold" FontSize="16" VerticalAlignment="Center"/>
+                        <materialDesign:PackIcon Kind="CodeParentheses" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="当前检测参数:" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource SecondaryTextBrush}" Margin="8,0,4,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TxtParamName" Text="未采集参数" Foreground="{DynamicResource AccentBrush}" FontWeight="Bold" FontSize="16" VerticalAlignment="Center"/>
                     </StackPanel>
 
                     <!-- Ratio Badge -->
@@ -86,7 +92,7 @@
                                 <TextBlock Text="编译期参数 (Compiled Parameter)" FontSize="11" Foreground="#1976D2" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4">
-                                <TextBlock Text="值: " FontSize="12" Foreground="Gray" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                                <TextBlock Text="值: " FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
                                 <TextBlock x:Name="TxtCompiledValue" Text="100" FontSize="20" FontWeight="Bold" Foreground="#1E88E5" VerticalAlignment="Bottom"/>
                             </StackPanel>
                         </Grid>
@@ -104,7 +110,7 @@
                                 <TextBlock Text="运行时参数 (Runtime Parameter)" FontSize="11" Foreground="#D32F2F" FontWeight="SemiBold" Margin="6,0,0,0" VerticalAlignment="Center"/>
                             </StackPanel>
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,4">
-                                <TextBlock Text="值: " FontSize="12" Foreground="Gray" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
+                                <TextBlock Text="值: " FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Bottom" Margin="0,0,0,2"/>
                                 <TextBlock x:Name="TxtRuntimeValue" Text="5000" FontSize="20" FontWeight="Bold" Foreground="#D32F2F" VerticalAlignment="Bottom"/>
                             </StackPanel>
                         </Grid>
@@ -153,31 +159,34 @@
                 </Grid.RowDefinitions>
 
                 <!-- Top: Canvas Area -->
-                <materialDesign:Card Grid.Row="0" materialDesign:ElevationAssist.Elevation="Dp1" ClipToBounds="True" Background="{DynamicResource MaterialDesignPaper}">
+                <materialDesign:Card Grid.Row="0" materialDesign:ElevationAssist.Elevation="Dp1" ClipToBounds="True" Background="{DynamicResource MaterialDesignPaper}" Foreground="{DynamicResource TextBrush}">
                     <Grid>
                         <!-- Y Axis Label -->
-                        <TextBlock Text="频&#x0a;数&#x0a;(Rows)" FontSize="10" Foreground="Gray" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="6,0,0,0" TextAlignment="Center"/>
+                        <TextBlock Text="频&#x0a;数&#x0a;(Rows)" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="6,0,0,0" TextAlignment="Center"/>
 
                         <!-- X Axis Label -->
-                        <TextBlock Text="直方图键值分布范围 (RANGE_HI_KEY)" FontSize="10" Foreground="Gray" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                        <TextBlock Text="直方图键值分布范围 (RANGE_HI_KEY)" FontSize="10" Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,6"/>
 
                         <!-- Drawing Canvas -->
                         <Canvas x:Name="DrawCanvas" Margin="32,12,12,28" SizeChanged="DrawCanvas_SizeChanged">
                             <!-- Grid Lines and Bars will be drawn in code-behind -->
                         </Canvas>
+                        <TextBlock x:Name="HistogramEmptyHint" Text="当前未载入直方图。可手工导入统计网格，或明确开启教学模拟。"
+                                   TextWrapping="Wrap" MaxWidth="380" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="40,15"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" IsHitTestVisible="False"/>
                     </Grid>
                 </materialDesign:Card>
 
                 <!-- Bottom: OptimizerStatsUsage List -->
-                <materialDesign:Card Grid.Row="2" Padding="12" materialDesign:ElevationAssist.Elevation="Dp1" Background="{DynamicResource MaterialDesignPaper}">
+                <materialDesign:Card Grid.Row="2" Padding="12" materialDesign:ElevationAssist.Elevation="Dp1" Background="{DynamicResource MaterialDesignPaper}" Foreground="{DynamicResource TextBrush}">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
-                            <materialDesign:PackIcon Kind="DatabaseOutline" Width="16" Height="16" Foreground="{DynamicResource MaterialDesignPrimaryBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Text="优化器统计信息使用情况 (OptimizerStatsUsage)" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MaterialDesignBody}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                            <materialDesign:PackIcon Kind="DatabaseOutline" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="优化器统计信息使用情况 (OptimizerStatsUsage)" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         
                         <DataGrid Grid.Row="1" x:Name="GridStatsUsage" AutoGenerateColumns="False" IsReadOnly="True" BorderThickness="0" Background="Transparent" HeadersVisibility="Column" GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource MaterialDesignDivider}">
@@ -217,7 +226,7 @@
             </Grid>
 
             <!-- Right: DBCC SHOW_STATISTICS Import Panel -->
-            <materialDesign:Card Grid.Column="2" Padding="12" materialDesign:ElevationAssist.Elevation="Dp2" Background="{DynamicResource MaterialDesignPaper}">
+            <materialDesign:Card Grid.Column="2" Padding="12" materialDesign:ElevationAssist.Elevation="Dp2" Background="{DynamicResource MaterialDesignPaper}" Foreground="{DynamicResource TextBrush}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -227,12 +236,12 @@
                     </Grid.RowDefinitions>
 
                     <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,4">
-                        <materialDesign:PackIcon Kind="Import" Width="16" Height="16" Foreground="{DynamicResource MaterialDesignPrimaryBrush}" VerticalAlignment="Center"/>
-                        <TextBlock Text="导入真实统计信息" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource MaterialDesignBody}" Margin="6,0,0,0" VerticalAlignment="Center"/>
+                        <materialDesign:PackIcon Kind="Import" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                        <TextBlock Text="导入真实统计信息" FontWeight="Bold" FontSize="12.5" Foreground="{DynamicResource TextBrush}" Margin="6,0,0,0" VerticalAlignment="Center"/>
                     </StackPanel>
                     
-                    <TextBlock Grid.Row="1" Text="在 SSMS 中执行 DBCC SHOW_STATISTICS('表名', '索引或统计名')。全选并复制结果集 3 (直方图数据格) 并粘贴到下方：" 
-                               Foreground="Gray" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,8" LineHeight="14"/>
+                    <TextBlock Grid.Row="1" Text="在 SSMS 中执行下方生成的 DBCC SHOW_STATISTICS 命令。复制返回的直方图数据格并粘贴到下方（未加 WITH HISTOGRAM 时为结果集 3）："
+                               Foreground="{DynamicResource SecondaryTextBrush}" FontSize="10" TextWrapping="Wrap" Margin="0,4,0,8" LineHeight="14"/>
 
                     <TextBox Grid.Row="2" x:Name="TxtStatsInput" 
                              AcceptsReturn="True" 
@@ -248,10 +257,12 @@
 
                     <StackPanel Grid.Row="3" Margin="0,12,0,0">
                         <Button x:Name="BtnApplyStats" Content="🔄 载入并绘制真实直方图" Click="BtnApplyStats_Click" Height="36" FontWeight="SemiBold" Style="{StaticResource MaterialDesignRaisedButton}"/>
-                        <Button x:Name="BtnClearStats" Content="❌ 清除并恢复模拟" Click="BtnClearStats_Click" Margin="0,6,0,0" Height="24" FontSize="11" Style="{StaticResource MaterialDesignOutlinedButton}"/>
+                        <Button x:Name="BtnClearStats" Content="清除手工直方图" Click="BtnClearStats_Click" Margin="0,6,0,0" Height="24" FontSize="11" Style="{StaticResource MaterialDesignOutlinedButton}"/>
+                        <TextBlock x:Name="TxtImportStatus" TextWrapping="Wrap" Foreground="{DynamicResource WarningBrush}" Margin="0,6,0,0"/>
                     </StackPanel>
                 </Grid>
             </materialDesign:Card>
         </Grid>
     </Grid>
+    </ScrollViewer>
 </UserControl>

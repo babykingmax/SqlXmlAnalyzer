@@ -1,0 +1,401 @@
+{
+  "RecordedAt": "2026-09-11T14:29:45.1163066+08:00",
+  "Scope": "Small plan completeness, compact cards and visible hidden-input navigation",
+  "BaseCommit": "9351976d96c6e2bf89be7303712c4ca8139388de",
+  "SourceState": "Uncommitted working tree; source manifest verified unchanged after full builds, tests and probes",
+  "SourceFingerprint": {
+    "VerifiedUnchanged": true,
+    "ManifestSHA256": "51229A4301B1EB31AA62F00590B3AF85FAA68DB07BEF37B8F72AEC73F4971CEE",
+    "Count": 704
+  },
+  "SourceManifestAlgorithm": "git ls-files --cached --others --exclude-standard; select .cs/.xaml/.csproj/.props/.sln, RuleConfiguration.json and the new synthetic sqlplan fixture; exclude generated and temporary directories; sort unique, SHA-256 each input, hash UTF-8 JSON manifest. Probe inputs have separate hashes.",
+  "Sdk": "10.0.401",
+  "AddedTestCases": 10,
+  "Validation": [
+    {
+      "Configuration": "Debug",
+      "BuildCommand": "dotnet build SqlXmlAnalyzer.sln -c Debug -t:Rebuild -m:1 -warnaserror",
+      "TestCommand": "dotnet test SqlXmlAnalyzer.Tests/SqlXmlAnalyzer.Tests.csproj -c Debug --no-build --blame-hang --blame-hang-timeout 120s",
+      "BuildWarnings": 0,
+      "BuildErrors": 0,
+      "Total": 3156,
+      "Passed": 3156,
+      "Failed": 0,
+      "Skipped": 0,
+      "ApplicationAssemblySHA256": "B7A99816AB6AF8CFDF621B306F59462163DEFF06B9ABBD3C9885D06E45931B79",
+      "BuildLogSHA256": "BF2C16A9D9115F9F221F6ECAA879C4B660B53784718C8ED5C1F3EDDBE32A39ED",
+      "TestLogSHA256": "38397C2E20DB6BDE96A07640CD1CB0A8299872C2EFF0FB40D3D239C9D209D92B",
+      "TrxSHA256": "A8077C8BB739B790C736C5BB42A50D9D47413828BB51142FF620BE4B110885C4"
+    },
+    {
+      "Configuration": "Release",
+      "BuildCommand": "dotnet build SqlXmlAnalyzer.sln -c Release -t:Rebuild -m:1 -warnaserror",
+      "TestCommand": "dotnet test SqlXmlAnalyzer.Tests/SqlXmlAnalyzer.Tests.csproj -c Release --no-build --blame-hang --blame-hang-timeout 120s",
+      "BuildWarnings": 0,
+      "BuildErrors": 0,
+      "Total": 3156,
+      "Passed": 3156,
+      "Failed": 0,
+      "Skipped": 0,
+      "ApplicationAssemblySHA256": "A203B589A39DB94C21109C15D4D53AAF00CB91FCD730E045482F12DC97D11578",
+      "BuildLogSHA256": "085635EE0C1AAE2612235DDEC43FFE33E1FA4FD94A096274B9C76F114E1D296E",
+      "TestLogSHA256": "0CCDCECBF5B2F56873E6AFE94FFC23E1AF8D8A974CBABE058965B3DE805CD7A1",
+      "TrxSHA256": "EBF674F2927C99CA493FE400A811582E1558AFBE8DF42BED346D6D5C5B11B40B"
+    }
+  ],
+  "ProductionWpf": {
+    "TooltipVerificationSHA256": "32E4E07DD30AF56BDDA44100F1D5D8F98E34BFA7D6E4A369A0E2197CBAE65D02",
+    "Matrix": [
+      {
+        "name": "light-1280x720-100",
+        "WorkspaceWidth": 1212,
+        "WorkspaceHeight": 621.5966666666667,
+        "NetCanvasWidth": 878,
+        "NetCanvasHeight": 431,
+        "NetCanvasHeightRatio": 0.693375661602647,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1280x720-125",
+        "WorkspaceWidth": 956,
+        "WorkspaceHeight": 477.5966666666667,
+        "NetCanvasWidth": 950,
+        "NetCanvasHeight": 363,
+        "NetCanvasHeightRatio": 0.7600555559432994,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1280x720-150",
+        "WorkspaceWidth": 785,
+        "WorkspaceHeight": 381.5966666666667,
+        "NetCanvasWidth": 779,
+        "NetCanvasHeight": 267,
+        "NetCanvasHeightRatio": 0.699691646502852,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1280x720-200",
+        "WorkspaceWidth": 572,
+        "WorkspaceHeight": 261.5966666666667,
+        "NetCanvasWidth": 566,
+        "NetCanvasHeight": 171,
+        "NetCanvasHeightRatio": 0.6536780540017074,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1366x768-100",
+        "WorkspaceWidth": 1298,
+        "WorkspaceHeight": 669.5966666666667,
+        "NetCanvasWidth": 964,
+        "NetCanvasHeight": 479,
+        "NetCanvasHeightRatio": 0.7153560103345795,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1366x768-125",
+        "WorkspaceWidth": 1025,
+        "WorkspaceHeight": 515.5966666666667,
+        "NetCanvasWidth": 1019,
+        "NetCanvasHeight": 401,
+        "NetCanvasHeightRatio": 0.777739706101022,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1366x768-150",
+        "WorkspaceWidth": 843,
+        "WorkspaceHeight": 413.5966666666667,
+        "NetCanvasWidth": 837,
+        "NetCanvasHeight": 299,
+        "NetCanvasHeightRatio": 0.7229265226186542,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1366x768-200",
+        "WorkspaceWidth": 615,
+        "WorkspaceHeight": 285.5966666666667,
+        "NetCanvasWidth": 609,
+        "NetCanvasHeight": 195,
+        "NetCanvasHeightRatio": 0.6827810782105299,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1920x1080-100",
+        "WorkspaceWidth": 1852,
+        "WorkspaceHeight": 933.5966666666667,
+        "NetCanvasWidth": 1518,
+        "NetCanvasHeight": 743,
+        "NetCanvasHeightRatio": 0.7958468860571482,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1920x1080-125",
+        "WorkspaceWidth": 1468,
+        "WorkspaceHeight": 765.5966666666667,
+        "NetCanvasWidth": 1134,
+        "NetCanvasHeight": 575,
+        "NetCanvasHeightRatio": 0.7510482020559128,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1920x1080-150",
+        "WorkspaceWidth": 1212,
+        "WorkspaceHeight": 621.5966666666667,
+        "NetCanvasWidth": 878,
+        "NetCanvasHeight": 431,
+        "NetCanvasHeightRatio": 0.693375661602647,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "light-1920x1080-200",
+        "WorkspaceWidth": 892,
+        "WorkspaceHeight": 441.5966666666667,
+        "NetCanvasWidth": 886,
+        "NetCanvasHeight": 327,
+        "NetCanvasHeightRatio": 0.7404947199178737,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1280x720-100",
+        "WorkspaceWidth": 1212,
+        "WorkspaceHeight": 621.5966666666667,
+        "NetCanvasWidth": 878,
+        "NetCanvasHeight": 431,
+        "NetCanvasHeightRatio": 0.693375661602647,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1280x720-125",
+        "WorkspaceWidth": 956,
+        "WorkspaceHeight": 477.5966666666667,
+        "NetCanvasWidth": 950,
+        "NetCanvasHeight": 363,
+        "NetCanvasHeightRatio": 0.7600555559432994,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1280x720-150",
+        "WorkspaceWidth": 785,
+        "WorkspaceHeight": 381.5966666666667,
+        "NetCanvasWidth": 779,
+        "NetCanvasHeight": 267,
+        "NetCanvasHeightRatio": 0.699691646502852,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1280x720-200",
+        "WorkspaceWidth": 572,
+        "WorkspaceHeight": 261.5966666666667,
+        "NetCanvasWidth": 566,
+        "NetCanvasHeight": 171,
+        "NetCanvasHeightRatio": 0.6536780540017074,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1366x768-100",
+        "WorkspaceWidth": 1298,
+        "WorkspaceHeight": 669.5966666666667,
+        "NetCanvasWidth": 964,
+        "NetCanvasHeight": 479,
+        "NetCanvasHeightRatio": 0.7153560103345795,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1366x768-125",
+        "WorkspaceWidth": 1025,
+        "WorkspaceHeight": 515.5966666666667,
+        "NetCanvasWidth": 1019,
+        "NetCanvasHeight": 401,
+        "NetCanvasHeightRatio": 0.777739706101022,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1366x768-150",
+        "WorkspaceWidth": 843,
+        "WorkspaceHeight": 413.5966666666667,
+        "NetCanvasWidth": 837,
+        "NetCanvasHeight": 299,
+        "NetCanvasHeightRatio": 0.7229265226186542,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1366x768-200",
+        "WorkspaceWidth": 615,
+        "WorkspaceHeight": 285.5966666666667,
+        "NetCanvasWidth": 609,
+        "NetCanvasHeight": 195,
+        "NetCanvasHeightRatio": 0.6827810782105299,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1920x1080-100",
+        "WorkspaceWidth": 1852,
+        "WorkspaceHeight": 933.5966666666667,
+        "NetCanvasWidth": 1518,
+        "NetCanvasHeight": 743,
+        "NetCanvasHeightRatio": 0.7958468860571482,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1920x1080-125",
+        "WorkspaceWidth": 1468,
+        "WorkspaceHeight": 765.5966666666667,
+        "NetCanvasWidth": 1134,
+        "NetCanvasHeight": 575,
+        "NetCanvasHeightRatio": 0.7510482020559128,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1920x1080-150",
+        "WorkspaceWidth": 1212,
+        "WorkspaceHeight": 621.5966666666667,
+        "NetCanvasWidth": 878,
+        "NetCanvasHeight": 431,
+        "NetCanvasHeightRatio": 0.693375661602647,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "name": "dark-1920x1080-200",
+        "WorkspaceWidth": 892,
+        "WorkspaceHeight": 441.5966666666667,
+        "NetCanvasWidth": 886,
+        "NetCanvasHeight": 327,
+        "NetCanvasHeightRatio": 0.7404947199178737,
+        "ReadingZoom": 1,
+        "ActualMonitorDpi": 1
+      },
+      {
+        "Nodes": 100,
+        "ElapsedMs": 4716,
+        "VisibleNodes": 64
+      },
+      {
+        "Nodes": 1000,
+        "ElapsedMs": 3517,
+        "VisibleNodes": 64
+      },
+      {
+        "Nodes": 5000,
+        "ElapsedMs": 6621,
+        "VisibleNodes": 64
+      }
+    ],
+    "Configuration": "Release",
+    "Passed": true,
+    "Assertions": 1607,
+    "VerificationSHA256": "D8FAE51644ACCA4FFF7A971B50A5512407EC1C60EAC83372E00584D1E5B6CF0A",
+    "TooltipAssertions": 21,
+    "BindingErrors": 0
+  },
+  "SmallPlanMetrics": [
+    {
+      "Compact": false,
+      "Zoom": 0.50960219478738,
+      "CanvasWidth": 1518,
+      "CanvasHeight": 743,
+      "PlanWidth": 2916,
+      "PlanHeight": 760
+    },
+    {
+      "Compact": true,
+      "Zoom": 1,
+      "CanvasWidth": 1518,
+      "CanvasHeight": 743,
+      "PlanWidth": 1452,
+      "PlanHeight": 704
+    }
+  ],
+  "ActualLocalInput": {
+    "BeforeFixReadingCards": 7,
+    "ReadingCards": 20,
+    "InputUnchanged": true,
+    "OriginalInputKeptLocal": true,
+    "VerificationSHA256": "3662F8921917110A2DBBFAD9AE390841F2F2AAF1B3F5EC8BD4B92551CA650F7C",
+    "Hidden": 0,
+    "Connections": 19,
+    "RawRelOps": 20,
+    "BeforeFixHidden": 13,
+    "ParsedNodes": 20
+  },
+  "SyntheticFixture": {
+    "SHA256": "60FCA0F7A78F95E396114DE9095E026A076E5C7F23C61EFF5CCF492B711119A5",
+    "Origin": "Artificial six-left-join topology, fictional SQL and identifiers; not a copy of the user plan",
+    "RelOps": 20,
+    "Edges": 19,
+    "Path": "SqlXmlAnalyzer.Tests/TestData/small_plan_six_left_joins.sqlplan"
+  },
+  "Artifacts": [
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/Run-WpfProbe.ps1",
+      "SHA256": "B578A7BD8EAB2A7D1295A90262ADA4A266C40BA32F66354D2A7DCF64673BCCEF"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/large-plan-boundary.png",
+      "SHA256": "BB375316C5ECCF7A2622AED486C84827833F6F626745F72C6FB3D7061C6A9002"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/layout-matrix.json",
+      "SHA256": "C80F9CE0F7B1998E5E9D03A4DE1F55A4678975E42C95BDC6165959000EE9F7EA"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/README.md",
+      "SHA256": "137FE75336FB85D848F3C47D0AFD386DA15FE2871A28787DFA2D83BD496FE2A1"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/small-plan-compact-dark.png",
+      "SHA256": "873CFD998754B9134684D1B51C863551B1EB134522F8CA94BBD2EA79E8B82161"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/small-plan-compact-light.png",
+      "SHA256": "EDF3AF444C05E46B6ACBC53BB59697AF8FBCE9BF3F38B14F88D937FA5A702A91"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/small-plan-compact-small-viewport.png",
+      "SHA256": "1BEE79D62B803F7704A3316350FB303B35BEC1DE52AD61866CBB1F892A2AC927"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/small-plan-False-metrics.json",
+      "SHA256": "5B4E0B8E1808088B474AB098F2B3AE75C31003B8A311919111626728F829B6B1"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/small-plan-standard-light.png",
+      "SHA256": "E93AAA7D2FAB1C395A6EFFAF8E50700AD5B01193CB1175A3668F812AE5CC33B3"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/small-plan-completeness-20260911/small-plan-True-metrics.json",
+      "SHA256": "D720F481A8CE2CE9688AF8A75EC42479FA2095882D31A97E94BE071C18B0D1F5"
+    },
+    {
+      "Path": "DOCS/verification/plan-workspace-redesign/WpfProbe.cs.txt",
+      "SHA256": "53BC0D16C5C5DE6694A4D70FC0E5B3FBACDD6E3763393B4C4D0B705EAB590180"
+    }
+  ],
+  "RawEvidenceDirectory": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\SqlXmlAnalyzer-small-plan-20260911",
+  "ManualPending": [
+    "Real display DPI and cross-monitor transitions",
+    "Physical mouse and keyboard",
+    "DBA investigation task and usability assessment"
+  ]
+}
