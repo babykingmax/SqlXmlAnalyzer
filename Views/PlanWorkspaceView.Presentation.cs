@@ -277,13 +277,22 @@ public partial class PlanWorkspaceView
         Services.WorkspaceAccessibility.Focus(RecostGrid);
         QueueSavePreferences();
     }
-    private void ToggleIssues_Click(object sender, RoutedEventArgs e)
+    private void IssuesPane_CheckedChanged(object sender, RoutedEventArgs e)
     {
-        bool visible = LeftPanel.Visibility == Visibility.Visible;
-        _leftOpen = !visible;
-        _activePane = visible ? PlanWorkspacePane.Graph : PlanWorkspacePane.Issues;
+        // Both UIA Toggle and normal activation change IsChecked. Layout projection must not
+        // turn responsive hiding into a new user preference or recursively toggle the pane.
+        if (!IsInitialized || _applyingLayout || _applyingPreferences || LeftPanel == null ||
+            !ReferenceEquals(sender, IssuesPaneButton) || !ReferenceEquals(e.OriginalSource, IssuesPaneButton)) return;
+        bool open = IssuesPaneButton.IsChecked == true;
+        var targetPane = open ? PlanWorkspacePane.Issues : PlanWorkspacePane.Graph;
+        if (_leftOpen == open && _activePane == targetPane) return;
+        Logger.Event(LogLevel.Debug, "PLAN_ISSUES_PANE_REQUEST", $"Open={open}; ActivePane={_activePane}");
+        _leftOpen = open;
+        _activePane = targetPane;
         UpdateLayoutMode();
         QueueSavePreferences();
+        Logger.Event(LogLevel.Debug, "PLAN_ISSUES_PANE_APPLIED",
+            $"Open={open}; Visibility={LeftPanel.Visibility}; Expanded={LeftPanel.IsExpanded}; ActivePane={_activePane}");
     }
     private void ToggleDetails_Click(object sender, RoutedEventArgs e)
     {

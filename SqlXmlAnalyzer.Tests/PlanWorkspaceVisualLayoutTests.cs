@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Data;
 using System.ComponentModel;
 using FluentAssertions;
@@ -12,6 +14,123 @@ namespace SqlXmlAnalyzer.Tests;
 
 public sealed class PlanWorkspaceVisualLayoutTests
 {
+    [Theory]
+    [InlineData(1500)]
+    [InlineData(1250)]
+    [InlineData(900)]
+    public void IssuesToggleProvider_OpensClosesAndReopensActualDiagnosticContent(double width) => PlanGraphAsyncInteractionTests.RunSta(() =>
+    {
+        var view = CreateView();
+        Arrange(view, width);
+        var panel = (Expander)view.FindName("LeftPanel");
+        var grid = (DataGrid)view.FindName("DiagnosticIssuesGrid");
+        var provider = IssuesToggle(view);
+        provider.ToggleState.Should().Be(ToggleState.Off);
+        foreach (bool open in new[] { true, false, true })
+        {
+            provider.Toggle();
+            Arrange(view, width);
+            provider.ToggleState.Should().Be(open ? ToggleState.On : ToggleState.Off);
+            panel.Visibility.Should().Be(open ? Visibility.Visible : Visibility.Collapsed);
+            panel.IsExpanded.Should().Be(open);
+            view.CapturePreferences().LeftOpen.Should().Be(open);
+            if (open)
+            {
+                ((TabItem)view.FindName("FindingsTab")).IsSelected.Should().BeTrue();
+                grid.Visibility.Should().Be(Visibility.Visible);
+                grid.ActualHeight.Should().BeGreaterThan(0, "the diagnostic content must participate in layout");
+            }
+        }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void IssuesToggle_RepeatedNotificationAndFollowingClick_DoNotRetoggleOrSaveAgain() => PlanGraphAsyncInteractionTests.RunSta(() =>
+    {
+        var view = CreateView();
+        Arrange(view, 900);
+        string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".json");
+        view.PreferencesStore = new(file);
+        try
+        {
+            IssuesToggle(view).Toggle();
+            view.SavePreferences();
+            var savedAt = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            System.IO.File.SetLastWriteTimeUtc(file, savedAt);
+            var button = (ToggleButton)view.FindName("IssuesPaneButton");
+            button.RaiseEvent(new RoutedEventArgs(ToggleButton.CheckedEvent, button));
+            // Model the Click following OnToggle. This is a unit contract, not native input evidence.
+            button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+            view.SavePreferences();
+            ((Expander)view.FindName("LeftPanel")).Visibility.Should().Be(Visibility.Visible);
+            IssuesToggle(view).ToggleState.Should().Be(ToggleState.On);
+            System.IO.File.GetLastWriteTimeUtc(file).Should().Be(savedAt);
+        }
+        finally { System.IO.File.Delete(file); }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void IssuesToggle_PreferenceRestoreAndResponsiveSynchronization_DoNotOverwriteIntentOrSave() => PlanGraphAsyncInteractionTests.RunSta(() =>
+    {
+        var view = CreateView(applyDefaults: false);
+        string file = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".json");
+        view.PreferencesStore = new(file);
+        try
+        {
+            view.ApplyPreferences(new() { LeftOpen = true, CompactPane = "graph" });
+            Arrange(view, 1500);
+            IssuesToggle(view).ToggleState.Should().Be(ToggleState.On);
+            Arrange(view, 900);
+            IssuesToggle(view).ToggleState.Should().Be(ToggleState.Off);
+            view.CapturePreferences().LeftOpen.Should().BeTrue("responsive hiding must preserve the user's preference");
+            Arrange(view, 1500);
+            IssuesToggle(view).ToggleState.Should().Be(ToggleState.On);
+            view.SavePreferences();
+            System.IO.File.Exists(file).Should().BeFalse("restoring and projecting layout is not a user change");
+        }
+        finally { System.IO.File.Delete(file); }
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void IssuesToggle_DisabledProviderRejectsActionWithoutOpeningPanel() => PlanGraphAsyncInteractionTests.RunSta(() =>
+    {
+        var view = CreateView();
+        Arrange(view, 900);
+        ((ToggleButton)view.FindName("IssuesPaneButton")).IsEnabled = false;
+        Action toggle = () => IssuesToggle(view).Toggle();
+        toggle.Should().Throw<ElementNotEnabledException>();
+        view.CapturePreferences().LeftOpen.Should().BeFalse();
+        ((Expander)view.FindName("LeftPanel")).Visibility.Should().Be(Visibility.Collapsed);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    public void IssuesToggle_SaveFailureRetainsOpenPanelAndPendingPreferencesForRetry() => PlanGraphAsyncInteractionTests.RunSta(() =>
+    {
+        var view = CreateView();
+        Arrange(view, 900);
+        string blocker = System.IO.Path.GetTempFileName();
+        string recovered = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid() + ".json");
+        try
+        {
+            view.PreferencesStore = new(System.IO.Path.Combine(blocker, "prefs.json"));
+            IssuesToggle(view).Toggle();
+            view.SavePreferences();
+            ((Expander)view.FindName("LeftPanel")).Visibility.Should().Be(Visibility.Visible);
+            view.PreferencesStore = new(recovered);
+            view.SavePreferences();
+            view.PreferencesStore.Load().LeftOpen.Should().BeTrue("failed persistence must remain pending");
+        }
+        finally { System.IO.File.Delete(blocker); System.IO.File.Delete(recovered); }
+        return Task.CompletedTask;
+    });
+
+    private static IToggleProvider IssuesToggle(PlanWorkspaceView view) => (IToggleProvider)
+        UIElementAutomationPeer.CreatePeerForElement((ToggleButton)view.FindName("IssuesPaneButton"))!
+            .GetPattern(PatternInterface.Toggle);
+
     [Theory]
     [InlineData(261.6)]
     [InlineData(285.6)]
@@ -145,7 +264,7 @@ public sealed class PlanWorkspaceVisualLayoutTests
         Arrange(view, 900);
         view.GraphTabControl.Visibility.Should().Be(Visibility.Visible);
         ((Expander)view.FindName("LeftPanel")).Visibility.Should().Be(Visibility.Collapsed);
-        ((ToggleButton)view.FindName("IssuesPaneButton")).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        IssuesToggle(view).Toggle();
         Arrange(view, 900);
         view.GraphTabControl.Visibility.Should().Be(Visibility.Visible);
         ((Expander)view.FindName("LeftPanel")).Visibility.Should().Be(Visibility.Visible);
@@ -170,7 +289,11 @@ public sealed class PlanWorkspaceVisualLayoutTests
         graph.SelectedNode = selected;
         double graphWidth = graph.ActualWidth;
 
-        void Toggle(string name) => ((ToggleButton)view.FindName(name)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        void Toggle(string name)
+        {
+            if (name == "IssuesPaneButton") IssuesToggle(view).Toggle();
+            else ((ToggleButton)view.FindName(name)).RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        }
         Toggle("IssuesPaneButton");
         Arrange(view, 900, 700);
         ((Expander)view.FindName("LeftPanel")).Visibility.Should().Be(Visibility.Visible);
