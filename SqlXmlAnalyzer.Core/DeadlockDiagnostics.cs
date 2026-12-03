@@ -36,8 +36,8 @@ public static partial class DeadlockPatternAnalyzer
             || graph.Resources.Any(r => r.LockType.Equals("exchangeEvent", StringComparison.OrdinalIgnoreCase)
                 || r.LockType.Equals("SyncPoint", StringComparison.OrdinalIgnoreCase));
         if (parallel)
-            Add("PARALLEL", "Parallel Intra-Query Deadlock（并行依赖线索）", "观测到并行执行上下文、共享 SPID 或 Exchange/SyncPoint 资源。",
-                "可能涉及并行任务协调；不能据此断言扫描、索引或并行度是根因。", "结合执行计划、线程等待和复现验证并行依赖；仅在测量后评估并行度调整。",
+            Add("PARALLEL", "Parallel Dependency Clues（并行依赖线索）", "观测到并行执行上下文、共享 SPID 或 Exchange/SyncPoint 资源。",
+                "这些线索不能单独证明是单条查询内部的交换死锁，也不能证明扫描、索引或并行度是根因。", "先核对等待环路中的持有者、等待者和资源，再结合执行计划验证是否涉及并行交换。不要仅凭此线索调整实例级并行设置。",
                 evidence: graph.Resources.Where(r => r.LockType.Equals("exchangeEvent", StringComparison.OrdinalIgnoreCase) || r.LockType.Equals("SyncPoint", StringComparison.OrdinalIgnoreCase))
                     .Select(r => new DeadlockEvidence("resource", r.LockType + " " + r.SourceId, ResourceId: r.Id, Source: r.Source))
                     .Concat(graph.Processes.Select(p => new DeadlockEvidence("execution-context", $"SPID={p.Spid}; ECID={p.Ecid}", p.Id, Source: p.Source))));
