@@ -15,7 +15,7 @@
     <DebugType Condition="'$(Configuration)' == 'Debug'">full</DebugType>
     <DebugSymbols Condition="'$(Configuration)' == 'Debug'">true</DebugSymbols>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
-    <DefaultItemExcludes>$(DefaultItemExcludes);SqlXmlAnalyzer.Core\**;SqlXmlAnalyzer.Tests\**;SqlXmlAnalyzer.CLI\**;src\**;DOCS\verification\enhancement\G5\runs\**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);SqlXmlAnalyzer.Core\**;SqlXmlAnalyzer.Tests\**;SqlXmlAnalyzer.CLI\**;src\**;DOCS\verification\enhancement\G5\runs\**;artifacts\**</DefaultItemExcludes>
   </PropertyGroup>
   
   <ItemGroup>
