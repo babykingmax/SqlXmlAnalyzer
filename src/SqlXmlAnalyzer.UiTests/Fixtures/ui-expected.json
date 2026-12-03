@@ -1,0 +1,26 @@
+{
+  "AppBuildId": "20260920T171726-947923b9",
+  "Derivation": "Manually checked against the two unchanged frozen domain XML fixtures; no analyzer output generates expectations. XPath ordinals follow XML sibling order. UI labels are presentation contracts, not database facts.",
+  "SqlNormalization": "CRLF and CR to LF only; preserve all other whitespace, case, comments and punctuation.",
+  "FixtureHashes": {
+    "deadlock.xdl": "934B2228A7CB9AE33D081F3A5AC16F86FA77FECA47B77664AA25B93F2C059F69",
+    "plan.sqlplan": "D594918F4019F03FF6F16D36CE3ED89850BFD58C2EC498E4729B4F50E71AB2F3"
+  },
+  "Event": 1,
+  "Processes": [
+    { "Id": "a", "Spid": "51", "Ecid": "0", "Ordinal": 1, "Sql": "SELECT synthetic", "Attributes": { "id": "a", "spid": "51", "ecid": "0", "priority": "0", "logused": "100", "isolationlevel": "serializable" }, "FrameCount": 1 },
+    { "Id": "b", "Spid": "51", "Ecid": "1", "Ordinal": 2, "Sql": "SELECT synthetic", "Attributes": { "id": "b", "spid": "51", "ecid": "1", "priority": "0", "logused": "200" }, "FrameCount": 0 },
+    { "Id": "c", "Spid": "52", "Ecid": "0", "Ordinal": 3, "Sql": "SELECT synthetic", "Attributes": { "id": "c", "spid": "52", "ecid": "0", "priority": "0", "logused": "50" }, "FrameCount": 0 }
+  ],
+  "Relation": { "ResourceId": "exchange-ab", "Kind": "exchangeEvent", "Waiter": "a", "Owner": "b", "NodeId": "7", "WaitType": "e_waitPortOpen", "RequestedMode": null, "HeldMode": null, "Path": "/deadlock[1]/resource-list[1]/exchangeEvent[1]" },
+  "Plan": {
+    "Namespace": "http://schemas.microsoft.com/sqlserver/2004/07/showplan",
+    "Batch": 1, "Statement": 1, "QueryPlan": 1, "StatementId": "1",
+    "StatementLabel": "Statement 1 · StmtSimple · ID 1 · QueryPlan 1",
+    "Sql": "SELECT Id FROM sales.T;", "NodeId": "1", "OperatorOrdinal": 2,
+    "PhysicalOp": "Table Scan", "LogicalOp": "Table Scan",
+    "EstimateRows": "100", "ActualRows": "10000", "ActualExecutions": "1",
+    "Database": "[dbA]", "Schema": "[sales]", "Table": "[T]", "Alias": "[s]",
+    "RuleId": "RULE_004_ESTIMATE_MISMATCH", "Title": "基数估计偏差", "Evidence": "DeviationRatio", "Ratio": "100"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "expectedSha256": "14DD783C51D150356885DFD0AE83A00FAA7DA0C10310D055E64876AEA2F731B1",
+  "createdBeforeAnalyzerRun": "2026-09-20T08:55:58.2352970+00:00",
+  "fixtures": [
+    {
+      "path": "deadlock.xdl",
+      "sha256": "934B2228A7CB9AE33D081F3A5AC16F86FA77FECA47B77664AA25B93F2C059F69",
+      "source": "SqlXmlAnalyzer.Tests/TestData/imp13_overlapping_deadlock.xdl",
+      "sourceSha256": "934B2228A7CB9AE33D081F3A5AC16F86FA77FECA47B77664AA25B93F2C059F69",
+      "nature": "synthetic",
+      "changes": "Exact copy; synthetic overlapping dependencies."
+    },
+    {
+      "path": "plan.sqlplan",
+      "sha256": "D594918F4019F03FF6F16D36CE3ED89850BFD58C2EC498E4729B4F50E71AB2F3",
+      "source": "SqlXmlAnalyzer.Tests/TestData/imp10_scoped_identities.sqlplan",
+      "sourceSha256": "5CC46EB60C690CCE4774EFBE93CF94FDB7B4D4516DA493E5B8F9A36BF2E33861",
+      "nature": "synthetic",
+      "changes": "Synthetic: B1/S1/Q1/Node1 EstimateRows=100, Thread0 ActualRows=10000 ActualExecutions=1; no CPU or elapsed values."
+    }
+  ]
+}

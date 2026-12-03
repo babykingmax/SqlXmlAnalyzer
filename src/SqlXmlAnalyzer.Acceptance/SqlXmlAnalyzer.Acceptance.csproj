@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="SqlXmlAnalyzer.Core"><HintPath>$(FrozenAppRoot)/SqlXmlAnalyzer.Core.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="System.Text.Json"><HintPath>$(FrozenAppRoot)/System.Text.Json.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="System.Text.Encodings.Web"><HintPath>$(FrozenAppRoot)/System.Text.Encodings.Web.dll</HintPath><Private>true</Private></Reference>
+    <Reference Include="System.IO.Pipelines"><HintPath>$(FrozenAppRoot)/System.IO.Pipelines.dll</HintPath><Private>true</Private></Reference>
+    <None Update="Fixtures/**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <Target Name="RequireFrozenApp" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(FrozenAppRoot)/SqlXmlAnalyzer.Core.dll')" Text="Build with -p:FrozenAppRoot=&lt;frozen app directory&gt;; never build against a live project reference." />
+  </Target>
+</Project>
