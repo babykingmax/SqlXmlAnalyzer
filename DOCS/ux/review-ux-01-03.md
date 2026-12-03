@@ -270,3 +270,66 @@ GetCursorPos failed: 拒绝访问。 (0x80070005)
 6. **完整验收：尚不满足。** 自动化通过不能替代真实 UI。补齐并核对上述实机证据前，不宣布 UX-01～UX-03 完整验收通过。
 
 本次完成一轮审查后停止，不执行回滚、不自动修复、不开始 UX-04～UX-06。审查仅新增本文；版本与工作区的结束核对材料保存在本次 reviews 目录。
+
+
+## 10. 2026-09-22 原生验收补齐执行记录（保留前文历史判定）
+
+> 以下为 2026-09-22 至 2026-09-23 的历史验收记录，不代表当前源码已做原生 UI 回归。标为「本地」的路径是证据定位，不随 GitHub 仓库公开。
+
+应用仍为 `20260922T055923-69b3c379`；执行器 `probe-acceptance-20260922T074720-1a091629-v1`。本轮只改工具／工具测试和交付文档，生产代码未改。新预算 3/32：M0 一次启动前 BLOCKED，两条最终语义回归 PASS；历史 6 次另计，未用 29 次不转作重试。
+
+M0 `20260922T083038133Z-69521fbe` 实测 Session 2、WTS=Disconnected、WinSta0/Default、Medium、1920×1080／96 DPI；OpenInputDesktop 与 GetCursorPos 均 error 5，未启动业务应用。显示观测不等于某格矩阵验收：窗口／主题／工作区 DIP 尚未采集。未改变权限或显示设置，没有无条件第二次 M0。
+
+**U01～U10 的原生流程、R-01～R-04 及 12 配置×计划/死锁 24 格仍未验证。WGC、桌面采样和视觉审查本次 NOT_RUN，ReadyForM1Ui=NO，完整 M1／UX-01～03 仍 INCOMPLETE。** 当前没有足够证据确认新的应用问题；旧 WGC 取消的具体阶段仍未知。007 同版本语义 PASS 只证明其原合成计划／死锁链，不替代这里的鼠标、键盘和视觉验收。
+
+工具已接入四条 Smoke 和两条 Matrix、独立长内容／缺字段／规模夹具、输入身份检查和分阶段 WGC 取证。由于环境门禁，这些原生路径未实机执行；双击处理器次数仅 NOT_OBSERVABLE、窗口配置变化不算原生拖窗、独立双击顺序／拖动阈值工具单测仍有缺口，均未包装为完成。无截图审查人或批准基线，未宣称 SDR/HDR 颜色保真。
+
+本轮 Debug/Release 构建各 0 警告错误；应用测试各 3688、工具各 178 通过；原领域 52 条重新通过；工具自检各 7/7，六份 managed/FailFast/native 转储经 CDB 验证。测试替身不是本节真实 UI 成绩。
+
+当前交付与准确命令（本地：`../autoqa/README.md`） · 预算与运行身份（本地：`../../artifacts/autoqa/acceptance-20260922T074720-1a091629/budget.json`） · U01～U10 与 24 格实际状态（本地：`../../artifacts/autoqa/acceptance-20260922T074720-1a091629/acceptance-matrix.json`） · 环境原文（本地：`../../artifacts/autoqa/acceptance-20260922T074720-1a091629/m0-runs/20260922T083038133Z-69521fbe/environment.json`） · 证据边界（本地：`../../artifacts/autoqa/acceptance-20260922T074720-1a091629/findings.json`）。停止依赖阶段，等待有记录的正常桌面环境变化；UX-04～06 继续未实施。
+
+
+## 11. 2026-09-22 工具缺口修复与等待环境恢复（当前）
+
+应用保持 `20260922T055923-69b3c379`，新执行器 `probe-gaps-20260922T091812-12e150fb-v1`。本轮新增业务运行0次，总账仍3/32、剩余29。尚未收到用户重新连接／解锁及环境变化记录；新的只读自检、第二次M0、四条M1和24格矩阵均NOT_RUN。旧Disconnected/error5原始证据保留，具体原因仍未确认。
+
+补齐共享原生序列、系统双击时间隔离、严格DIP拖动阈值与边界测试；输入后身份／焦点／用户按键检查；桌面具体失败分类；WGC阶段END/ERROR及耗时；显示颜色UNKNOWN/SDR区分；实际边框命中后的原生拖动路径；图片身份绑定及AI初审＋人工确认契约。测试替身只证明工具逻辑。U02拆五子项：处理次数无法观察，不能由可见面板、输入数或UIA事件数推为恰好一次；U02、FunctionalOutcome、Workflow不得因此PASS。程序配置改变仍不算原生拖窗。
+
+本轮Debug/Release构建各0警告错误；应用各3688、工具各220通过（新增42），原52条领域回归通过；最终两种工具各7/7自检，6份真实崩溃dump均经CDB验证并完成helper清理。生产代码和原独立期望未改。
+
+**U01～U10、R-01～R-04实机验收仍未完成；本轮原生输入、WGC、桌面采样、视觉均NOT_RUN，没有人工确认或批准基线。新版UIA-Plan/UIA-Deadlock没有预算、均未复验，旧版PASS不可移植。完整M1／UX-01～03保持INCOMPLETE；UX-04～06未实施。** 严格双击处理次数的证据不足继续保留。
+
+当前交付与命令（本地：`../autoqa/README.md`） · 本轮测试（本地：`../../artifacts/autoqa/gaps-20260922T091812-12e150fb/validation/results.json`） · 预算（本地：`../../artifacts/autoqa/gaps-20260922T091812-12e150fb/budget.json`） · 矩阵（本地：`../../artifacts/autoqa/gaps-20260922T091812-12e150fb/acceptance-matrix.json`） · 问题与停止点（本地：`../../artifacts/autoqa/gaps-20260922T091812-12e150fb/findings.json`）。下一步仅在用户确认正常会话环境变化后，做一次只读自检；全部满足才使用剩余M0。失败即停止，不循环尝试。
+
+## 12. 2026-09-23 新执行器语义回归与视觉审查入口
+
+应用继续冻结为 `20260922T055923-69b3c379`，新执行器 `probe-review-20260923T011713Z-57c08b54-v1`。本轮独立运行 `UIA-Plan`（`20260923T013056116Z-e8a45a24`）与 `UIA-Deadlock`（`20260923T013225997Z-b47c79b8`）均 PASS／exit0；两次只验证 UIA 语义，不调用原生输入或截图。原52条领域期望重新通过。总预算变为5/34，剩余29；四条原生 M1、24格矩阵、R-01～R-04、U01～U10及视觉审查仍未运行。旧 M0／WGC BLOCKED 与 ReadyForM1Ui=NO 历史状态保持。
+
+工具现可在原始运行目录之外读入逐图 AI 初审和人工确认记录，逐张校验 RunId、应用／执行器清单、图片哈希、状态证据、SDR 与审查结论，输出独立派生结果；原始运行结果不改写。当前没有新截图，故没有本轮 AI／人工视觉结论或批准基线。冻结应用仍没有可读双击处理器次数，U02 的严格“恰好一次”继续 `NOT_OBSERVABLE / NEEDS_REVIEW`，不能用语义流程、输入事件数或可见面板替代。完整 M1／UX-01～03仍 INCOMPLETE，UX-04～06未实施。
+
+当前交付与准确命令（本地：`../autoqa/README.md`） · 本轮逐步 expected／actual（本地：`../../artifacts/autoqa/review-completion-20260923T011713Z-57c08b54/business-results.json`） · 预算（本地：`../../artifacts/autoqa/review-completion-20260923T011713Z-57c08b54/budget.json`） · 矩阵（本地：`../../artifacts/autoqa/review-completion-20260923T011713Z-57c08b54/acceptance-matrix.json`） · 环境门禁（本地：`../../artifacts/autoqa/review-completion-20260923T011713Z-57c08b54/environment-status.json`）。仍须先有用户重新连接／解锁的变化记录，再做一次只读 desktop-preflight；通过后才可消耗最后一次 M0。
+
+
+## 13. 2026-09-23 P01～P07修复、v1受限复验与最终v2
+
+第1～12节均为历史记录，其中“当前”只指各自记录当时；本节是此次交付状态。
+
+应用仍为20260922T055923-69b3c379，最终工具为probe-closure-20260923T022437Z-984939fb-v2。本轮业务额度2次均已消耗：v1 UIA-Plan 20260923T025220174Z-aa394e5d 在诊断聚合步骤15秒截止处BLOCKED；v1 UIA-Deadlock 20260923T025424407Z-e2ab312c 因监督器活动步骤文件共享冲突FAIL。计划批次／精确语句已验证，问题面板及证据选中只有部分观察；DeviationRatio阅读器数值、Node0→Node1和最终SQL/XML／来源未完成。死锁旁车证明已启动并到Import，但旧结果保存缺口使原steps为NOT_RUN；不回填或拼接PASS。
+
+v2离线修复真实叶子分组、共享读取及监督失败时worker进度保留，两条语义均NOT_RUN，不能移植第12节旧版PASS。总预算7/36、余29只用于M0一次、四条Smoke、24格矩阵。没有用户会话变化记录，故本轮未做只读自检或原生业务启动。
+
+Schema2完整捕获账本、一次性状态哈希、M0同运行门槛、Matrix实测配置、独立审查路径及CrashHost边界已补齐；U01～U10固定叶子补真实控件／几何／来源读回，15秒涵盖动作及等待，不能续期。这些是离线工具修复，不代表原生手势或视觉已通过。Debug／Release应用各3688、最终工具各389、领域52条通过；最终工具每配置13/13自检，共14份CDB验证dump。
+
+U01～U10、R-01～R-04原生实机、WGC、桌面采样、24格及AI／人工视觉均未完成；严格双击处理次数保持NOT_OBSERVABLE／NEEDS_REVIEW。仅桌面采样失败而M0 UiGate通过允许继续独立M1，其失败不能被批准视觉覆盖。完整M1／UX-01～03仍INCOMPLETE，ReadyForM1Ui=NO，UX-04～06未实施。未修改生产代码或原独立期望。
+
+当前交付（本地：`../autoqa/README.md`） · 逐步expected/actual（本地：`../../artifacts/autoqa/closure-20260923T022437Z-984939fb/business-results.json`） · 预算（本地：`../../artifacts/autoqa/closure-20260923T022437Z-984939fb/budget.json`） · 最终版本（本地：`../../artifacts/autoqa/closure-20260923T022437Z-984939fb/combination.json`） · 24格（本地：`../../artifacts/autoqa/closure-20260923T022437Z-984939fb/acceptance-matrix.json`） · 问题（本地：`../../artifacts/autoqa/closure-20260923T022437Z-984939fb/findings.json`） · 测试及转储（本地：`../../artifacts/autoqa/closure-20260923T022437Z-984939fb/validation-results.json`）。
+
+## 14. 2026-09-23 冻结v2真实语义复验与重连后环境对照（当前）
+
+第1～13节均保留为历史，不将其预算或NOT_RUN状态覆盖本节。当前冻结应用 `20260922T055923-69b3c379`，执行器 `probe-closure-20260923T022437Z-984939fb-v2` 未改代码或重建。UIA-Plan `20260923T063921504Z-435a5509` 与 UIA-Deadlock `20260923T064106794Z-f9473063` 各首次真实PASS／exit0，均同次完成原独立期望下的身份、选择、SQL/XML和来源；计划包含DeviationRatio=100及Node0/O1→Node1/O2。批次/语句原本已选中，不算切换行为。
+
+预算改为9/40，余31；两条语义各1次条件额度不用于同版本重跑，原生29次未动用。用户已确认重连解锁，自检 `20260923T062353344Z-2a6d49f2` 实测WTS Active、Default桌面可访问且一致，但GetCursorPos error5仍阻塞。普通非管理员桌面PowerShell对照尚未返回结果，故新M0、四条Smoke、24格Matrix、R-01～04及U01～10原生验收仍NOT_RUN。当前1920×1032工作区不能容纳1920×1080目标外框；不能缩窗替代。根因未确认，不修改安全设置。
+
+此前v2离线成绩本轮只核验：Debug/Release应用各3688、工具各389、domain52，日志/异常自检各13及14份CDB转储；不声称本轮重跑。没有实际截图，AI/人工视觉审查及批准基线均NOT_RUN；预检SDR不代表视觉颜色验证。严格U02次数仍NOT_OBSERVABLE／NEEDS_REVIEW。**完整M1／UX-01～03仍INCOMPLETE，ReadyForM1Ui=NO；UX-04～06未实施。** 历史M0/WGC BLOCKED保留。
+
+当前交付与下一条命令（本地：`../autoqa/README.md`） · 本轮逐步expected/actual（本地：`../../artifacts/autoqa/recheck-20260923T063824Z-daf02dbb/business-results.json`） · 预算（本地：`../../artifacts/autoqa/recheck-20260923T063824Z-daf02dbb/budget.json`） · 环境（本地：`../../artifacts/autoqa/recheck-20260923T063824Z-daf02dbb/environment-status.json`） · 24格状态（本地：`../../artifacts/autoqa/recheck-20260923T063824Z-daf02dbb/acceptance-matrix.json`） · 既有验证核验（本地：`../../artifacts/autoqa/recheck-20260923T063824Z-daf02dbb/validation-verification.json`）。原始运行只读，生产代码、夹具及未提交成果不变。
