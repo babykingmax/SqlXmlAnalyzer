@@ -2,7 +2,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$BuildEvidence,
-    [string]$OutputDirectory = (Join-Path $PSScriptRoot ('publish/candidate-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)))
+    [string]$OutputDirectory = (Join-Path $PSScriptRoot ('publish/candidate-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8))),
+    # Keep OutputDirectory in the second positional slot.
+    [ValidatePattern('(?-i:\A[a-z0-9][a-z0-9-]{0,20}\z)')][string]$ReleaseStage = 'imp30'
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'DOCS/verification/IMP-29/AcceptanceEvidence.ps1')
@@ -22,17 +24,18 @@ $code = [SqlXmlAnalyzer.Core.Release.ReleaseOperation]::Run([Action]{
     foreach ($project in @(@{Name='gui';Path='SqlXmlAnalyzer.csproj'}, @{Name='cli';Path='SqlXmlAnalyzer.CLI/SqlXmlAnalyzer.CLI.csproj'})) {
         Invoke-ReleaseProcess 'dotnet' @('publish', (Join-Path $PSScriptRoot $project.Path), '-c','Release','-r','win-x64','--self-contained','true',
             '-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-p:PublishReadyToRun=true',
+            '-p:UseArtifactsOutput=true',('-p:ArtifactsPath=' + (Join-Path $diagnostics 'build')),
             '-t:Rebuild;Publish','-warnaserror','-m:1','-v','minimal','-o',(Join-Path $stage $project.Name)) $PSScriptRoot (Join-Path $diagnostics $project.Name) 1200 | Out-Null
     }
     foreach ($file in 'gui/SqlXmlAnalyzer.exe','gui/RuleConfiguration.json','cli/SqlXmlAnalyzer.CLI.exe','cli/RuleConfiguration.json') {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $file) -PathType Leaf)) { throw [IO.InvalidDataException]::new("Missing publish output: $file") }
     }
     $null = New-Item -ItemType Directory -Path (Join-Path $stage 'docs')
-    foreach ($file in 'ReleaseNotes.md','UpgradeRollback.md','IssueStatus.md') {
+    foreach ($file in 'ReleaseNotes.md','UpgradeRollback.md','IssueStatus.md','Diagnostics.md') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot "DOCS/release-materials/$file") -Destination (Join-Path $stage "docs/$file")
     }
     Copy-Item -LiteralPath $BuildEvidence -Destination (Join-Path $stage 'build-evidence.json')
-    $id = '2.0.0-imp30-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)
+    $id = '2.0.0-' + $ReleaseStage + '-' + [DateTime]::UtcNow.ToString('yyyyMMddTHHmmssZ') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)
     Write-NewEvidenceJson (Join-Path $stage 'release-status.json') ([ordered]@{
         CandidateId=$id; ApplicationVersion='2.0.0'; Runtime='win-x64'; SelfContained=$true; Signed=$false
         ApprovedForDistribution=$false; Gate='CandidateOnly'; BuildSha256=$context.BuildSha256

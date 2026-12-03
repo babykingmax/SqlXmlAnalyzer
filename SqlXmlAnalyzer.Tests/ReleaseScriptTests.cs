@@ -12,6 +12,7 @@ public sealed class ReleaseScriptTests
     [InlineData("timeout")]
     [InlineData("boundary")]
     [InlineData("git-visible")]
+    [InlineData("publish-parameters")]
     [InlineData("restore-entrypoint")]
     [InlineData("pipe-timeout")]
     [InlineData("relative-paths")]

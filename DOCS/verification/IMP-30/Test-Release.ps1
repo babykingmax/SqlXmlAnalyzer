@@ -21,9 +21,33 @@ if ($Case -eq 'restore-entrypoint') {
     Invoke-ReleaseProcess pwsh @('-NoProfile','-File',(Join-Path $scripts 'Restore-Bundle.ps1'),'-Bundle',$source,'-ManifestSha256',$hash,'-Destination',$target,'-Configuration',$mode) $repo (Join-Path $OutputDirectory 'restore') | Out-Null
     $null = [SqlXmlAnalyzer.Core.Release.ReleaseBundle]::Verify($target,$hash)
     if ((Get-Content -LiteralPath (Join-Path $target 'original.sql') -Raw) -cne 'original SQL bytes') { throw 'Recovery entrypoint lost bytes.' }
+} elseif ($Case -eq 'publish-parameters') {
+    $publish = Join-Path $PSScriptRoot '../../../publish.ps1'
+    $tokens = $null; $errors = $null
+    $ast = [Management.Automation.Language.Parser]::ParseFile($publish,[ref]$tokens,[ref]$errors)
+    if ($errors.Count -ne 0 -or $null -eq $ast.ParamBlock) { throw 'Publish entrypoint parameter block could not be parsed.' }
+    # Bind the real parameter block, without executing a release or creating a candidate.
+    $probe = [scriptblock]::Create($ast.ParamBlock.Extent.Text + [Environment]::NewLine +
+        '[pscustomobject]@{BuildEvidence=$BuildEvidence;OutputDirectory=$OutputDirectory;ReleaseStage=$ReleaseStage}')
+    $inputPath = Join-Path $OutputDirectory 'build evidence.json'
+    $outputPath = Join-Path $OutputDirectory 'candidate folder'
+    $defaultStage = & $probe $inputPath $outputPath
+    if ($defaultStage.BuildEvidence -cne $inputPath -or $defaultStage.OutputDirectory -cne $outputPath -or $defaultStage.ReleaseStage -cne 'imp30') {
+        throw 'Legacy positional output path or the default stage changed.'
+    }
+    foreach ($valid in 'a','canary-2',('a' * 21)) {
+        $namedStage = & $probe -BuildEvidence $inputPath -OutputDirectory $outputPath -ReleaseStage $valid
+        if ($namedStage.ReleaseStage -cne $valid -or $namedStage.OutputDirectory -cne $outputPath) { throw 'Named stage bound to the wrong parameter.' }
+    }
+    foreach ($invalid in 'CANARY','canary/2','canary 2','-canary',('a' * 22),('canary' + [char]10)) {
+        $rejected = $false
+        try { $null = & $probe -BuildEvidence $inputPath -OutputDirectory $outputPath -ReleaseStage $invalid }
+        catch [Management.Automation.ParameterBindingException] { $rejected = $true }
+        if (-not $rejected) { throw 'Invalid ReleaseStage was accepted.' }
+    }
 } elseif ($Case -eq 'git-visible') {
     $repository = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../..'))
-    foreach ($path in 'SqlXmlAnalyzer.Core/Deployment/ReleaseBundle.cs','SqlXmlAnalyzer.Core/Deployment/ReleaseOperation.cs','DOCS/release-materials/ReleaseNotes.md','DOCS/release-materials/UpgradeRollback.md','DOCS/release-materials/IssueStatus.md') {
+    foreach ($path in 'SqlXmlAnalyzer.Core/Deployment/ReleaseBundle.cs','SqlXmlAnalyzer.Core/Deployment/ReleaseOperation.cs','DOCS/release-materials/ReleaseNotes.md','DOCS/release-materials/UpgradeRollback.md','DOCS/release-materials/IssueStatus.md','DOCS/release-materials/Diagnostics.md') {
         $found = @(git -C $repository ls-files --cached --others --exclude-standard -- $path)
         if ($LASTEXITCODE -ne 0 -or $found.Count -ne 1 -or $found[0] -cne $path) { throw "Release source or document ignored: $path" }
     }
